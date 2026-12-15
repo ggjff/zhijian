@@ -17,7 +17,11 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -62,7 +66,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Zhijian-ipa
+          name: Zhijian-ipa-${{ matrix.os }}
           path: Zhijian.ipa
 
       - name: Publish release
@@ -154,5 +158,6 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add apps.json
             git commit -m "Update SideStore source for $TAG [skip ci]"
-            git push
+            git pull --rebase origin main || true
+            git push || (git pull --rebase origin main && git push) || true
           fi
