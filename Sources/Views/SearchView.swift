@@ -1,5 +1,32 @@
 import SwiftUI
 
+/// 搜索历史：UserDefaults 持久化，去重提前，最多 20 条。
+enum SearchHistory {
+    private static let key = "searchHistory"
+    private static let limit = 20
+
+    static func load() -> [String] {
+        UserDefaults.standard.stringArray(forKey: key) ?? []
+    }
+
+    @discardableResult
+    static func record(_ query: String) -> [String] {
+        var history = load().filter { $0 != query }
+        history.insert(query, at: 0)
+        history = Array(history.prefix(limit))
+        UserDefaults.standard.set(history, forKey: key)
+        return history
+    }
+
+    static func save(_ history: [String]) {
+        UserDefaults.standard.set(history, forKey: key)
+    }
+
+    static func clear() {
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+}
+
 struct SearchView: View {
     /// 是否为当前选中 Tab；切走时清空，避免回来看到上次结果。
     var isActive: Bool = true
@@ -15,6 +42,9 @@ struct SearchView: View {
     @State private var error: String?
     /// 搜索代次：清空/新搜索时递增，丢弃已过期的在途响应。
     @State private var searchGeneration = 0
+    /// 设置开关：显示搜索历史（默认开）。关时不显示、也不再记录。
+    @AppStorage("showSearchHistory") private var showSearchHistory = true
+    @State private var history: [String] = SearchHistory.load()
 
     var body: some View {
         Group {
@@ -23,7 +53,14 @@ struct SearchView: View {
             } else if items.isEmpty, let error {
                 ErrorView(message: error) { Task { await search(first: true) } }
             } else if items.isEmpty {
-                EmptyStateView(text: searched ? "没有找到相关内容" : "搜索问题、回答、文章、用户")
+                if searched {
+                    EmptyStateView(text: "没有找到相关内容")
+                } else if showSearchHistory && !history.isEmpty {
+                    // 初始状态显示搜索历史；reset 只清结果，不清历史。
+                    historyList
+                } else {
+                    EmptyStateView(text: "搜索问题、回答、文章、用户")
+                }
             } else {
                 List {
                     ForEach(items) { item in
@@ -62,8 +99,47 @@ struct SearchView: View {
             // 从结果 push 进详情不切 Tab，不受影响，返回时结果还在。
             if !active {
                 reset()
+            } else {
+                // 回来时刷新历史（设置开关/清空可能在别处改过）。
+                history = SearchHistory.load()
             }
         }
+        .onAppear {
+            history = SearchHistory.load()
+        }
+    }
+
+    private var historyList: some View {
+        List {
+            Section {
+                ForEach(history, id: \.self) { term in
+                    Button {
+                        query = term
+                        Task { await search(first: true, term: term) }
+                    } label: {
+                        Label(term, systemImage: "clock.arrow.circlepath")
+                            .lineLimit(1)
+                            .foregroundStyle(.primary)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .onDelete { offsets in
+                    history.remove(atOffsets: offsets)
+                    SearchHistory.save(history)
+                }
+            } header: {
+                HStack {
+                    Text("搜索历史")
+                    Spacer()
+                    Button("清空") {
+                        SearchHistory.clear()
+                        history = []
+                    }
+                    .font(.caption)
+                }
+            }
+        }
+        .listStyle(.plain)
     }
 
     private func reset() {
@@ -77,8 +153,8 @@ struct SearchView: View {
         error = nil
     }
 
-    private func search(first: Bool) async {
-        let q = query.trimmingCharacters(in: .whitespaces)
+    private func search(first: Bool, term: String? = nil) async {
+        let q = (term ?? query).trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty, !loading else { return }
         if !first, isEnd { return }
         if first {
@@ -110,6 +186,10 @@ struct SearchView: View {
             isEnd = page.paging?.isEnd ?? true
             searched = true
             error = nil
+            // 搜索成功才记历史；开关关时不记录（已有历史保留，重新打开还能看到）。
+            if first && showSearchHistory {
+                history = SearchHistory.record(q)
+            }
         } catch {
             guard generation == searchGeneration else { return }
             loading = false

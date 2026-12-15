@@ -242,6 +242,8 @@ struct ProfileView: View {
 struct MeView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.pushRoute) private var push
+    /// 设置开关：显示搜索历史（默认开）。
+    @AppStorage("showSearchHistory") private var showSearchHistory = true
 
     var body: some View {
         List {
@@ -298,6 +300,10 @@ struct MeView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
                 }
+            }
+            Section("设置") {
+                Toggle("显示搜索历史", isOn: $showSearchHistory)
+                    .tint(Theme.accent)
             }
             Section {
                 LabeledContent("版本", value: "0.1.0")
