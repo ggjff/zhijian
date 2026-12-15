@@ -41,7 +41,7 @@ jobs:
 
       - name: Archive (unsigned)
         run: |
-          xcodebuild archive  \
+          xcodebuild archive \
             -project Zhijian.xcodeproj \
             -scheme Zhijian \
             -configuration Release \
@@ -49,8 +49,8 @@ jobs:
             -archivePath build/Zhijian.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }}  \
-            MARKETING_VERSION=0.1.${{ github.run_number  }}
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            MARKETING_VERSION=0.1.${{ github.run_number }}
 
       - name: Package IPA
         run: |
@@ -100,6 +100,23 @@ jobs:
           with open("apps.json", encoding="utf-8") as f:
               source = json.load(f)
 
+          notes = ""
+          try:
+              lines = open("CHANGELOG.md", encoding="utf-8").read().splitlines()
+              started = False
+              picked = []
+              for line in lines:
+                  if line.startswith("## "):
+                      if started:
+                          break
+                      started = True
+                      continue
+                  if started and line.strip():
+                      picked.append(line.rstrip())
+              notes = "\n".join(picked).strip()
+          except OSError:
+              notes = ""
+
           app = source["apps"][0]
           app["version"] = f"0.1.{run}"
           app["buildVersion"] = run
@@ -112,7 +129,7 @@ jobs:
               "date": now,
               "downloadURL": download,
               "size": size,
-              "localizedDescription": "核心版：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。",
+              "localizedDescription": notes or app.get("localizedDescription", ""),
           }]
 
           with open("apps.json", "w", encoding="utf-8") as f:
