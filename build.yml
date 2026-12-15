@@ -1,0 +1,129 @@
+name: Build Zhijian
+
+"on":
+  push:
+    branches: [main]
+    paths-ignore:
+      - "apps.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          ls /Applications | grep -E '^Xcode.*\.app$' || true
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Generate app icons
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow
+          python3 scripts/generate_icons.py
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Archive (unsigned)
+        run: |
+          xcodebuild archive \
+            -project Zhijian.xcodeproj \
+            -scheme Zhijian \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Zhijian.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }}
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Zhijian.xcarchive/Products/Applications/Zhijian.app Payload/
+          zip -r Zhijian.ipa Payload
+          ls -la Zhijian.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zhijian-ipa
+          path: Zhijian.ipa
+
+      - name: Publish release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v0.1.0-build.${{ github.run_number }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Zhijian.ipa --clobber
+          else
+            gh release create "$TAG" Zhijian.ipa \
+              --title "知简 $TAG" \
+              --notes "未签名 IPA，SideStore / AltStore 自签安装。最低 iOS 18.4。"
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Update SideStore source
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+
+          tag = os.environ["TAG"]
+          run = os.environ["RUN_NUMBER"]
+          repo = os.environ["REPO"]
+          size = os.path.getsize("Zhijian.ipa")
+          now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          download = f"https://github.com/{repo}/releases/download/{tag}/Zhijian.ipa"
+
+          with open("apps.json", encoding="utf-8") as f:
+              source = json.load(f)
+
+          app = source["apps"][0]
+          app["version"] = "0.1.0"
+          app["buildVersion"] = run
+          app["versionDate"] = now
+          app["downloadURL"] = download
+          app["size"] = size
+          app["versions"] = [{
+              "version": "0.1.0",
+              "buildVersion": run,
+              "date": now,
+              "downloadURL": download,
+              "size": size,
+              "localizedDescription": "核心版：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。",
+          }]
+
+          with open("apps.json", "w", encoding="utf-8") as f:
+              json.dump(source, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          print(f"apps.json -> {download} ({size} bytes)")
+          PY
+          if git diff --quiet apps.json; then
+            echo "apps.json unchanged"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add apps.json
+            git commit -m "Update SideStore source for $TAG [skip ci]"
+            git push
+          fi
