@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "33",
+      "buildVersion": "38",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.33/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v0.1.33",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.38/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v0.1.38",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1050953,
-      "version": "0.1.33",
-      "versionDate": "2026-12-15T08:27:32Z",
+      "size": 1085451,
+      "version": "0.1.38",
+      "versionDate": "2026-12-15T10:26:20Z",
       "versions": [
+        {
+          "version": "0.1.38",
+          "buildVersion": "38",
+          "date": "2026-12-15T10:26:20Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.38/Zhijian.ipa",
+          "size": 1085451,
+          "localizedDescription": "- 首页不显示标题文字，推荐/关注切换移到左上角与搜索同排，右上角新增收藏夹入口\n- 新增「我的收藏夹」：收藏夹列表与内容浏览，首页星标和「我的」页均可进入\n- 「我的」页退出登录移到最下边并加二次确认，避免误触\n- 「我的」页顶部加上官方 App 同款 banner 图，头像和名称叠在 banner 左下角，名称后加三角符号、点名称进个人页，顶部不再显示「我的」标题\n- 源图标更新为行书「知」（图标换新链接，刷新源即可看到新图标）\n- 源更新内容只显示当前版本，历史版本保留在源里\n- 修复已收藏回答底部收藏按钮无变化：收藏状态多位置解析，已收藏显示实心橙星和「已收藏」\n- 新增缓存上限设置（默认 500 MB，可选 100 MB/200 MB/1 GB/2 GB/不限制），超过上限启动时自动清理\n- 「我的」页版本、协议和声明收进「关于」，版本号改为显示 App 实际版本\n- 修复回答页长标题溢出顶部栏压到状态栏：改自绘顶部栏，标题多行向下展开\n- 回答页改上下滑动切换：正文滚到底继续上滑看下一个、滚到顶下拉看上一个；右边缘加可拖动位置的下滑按钮，点按看下一个回答，长回答不用滑到底；去掉左上角返回按钮，左边缘向右滑返回"
+        },
         {
           "version": "0.1.33",
           "buildVersion": "33",
