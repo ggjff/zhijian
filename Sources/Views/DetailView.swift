@@ -85,6 +85,7 @@ struct AnswerDetailView: View {
     var context: AnswerContext?
     @Environment(SessionStore.self) private var session
     @Environment(\.pushRoute) private var push
+    @Environment(\.dismiss) private var dismiss
     @State private var ids: [String]
     @State private var index: Int
     @State private var questionID: String?
@@ -135,8 +136,10 @@ struct AnswerDetailView: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-        TabView(selection: $index) {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            TabView(selection: $index) {
             ForEach(Array(ids.enumerated()), id: \.element) { i, id in
                 AnswerPageView(
                     answerID: id,
@@ -162,35 +165,11 @@ struct AnswerDetailView: View {
                     })
                     .tag(i)
             }
-        }
-        .tabViewStyle(.page(indexDisplayMode: .never))
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .animation(.easeInOut(duration: 0.2), value: titleCollapsed)
-        .toolbar {
-            // 问题标题第一行与返回按钮同排，正文不再重复；
-            // 刚进入完整显示，上滑后折叠为最多两行。点标题进问题页。
-            // 页码已移到正文底部原点赞的位置，右上角不再放页码。
-            ToolbarItem(placement: .principal) {
-                Button {
-                    if let questionID, !questionID.isEmpty {
-                        push(.question(id: questionID))
-                    }
-                } label: {
-                    Text(navTitle)
-                        .font(titleCollapsed || navTitle.count > 36
-                              ? .subheadline.weight(.semibold)
-                              : .headline.weight(.bold))
-                        .lineLimit(titleCollapsed ? 2 : nil)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(width: max(160, geo.size.width - 104),
-                               alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
         }
+        .animation(.easeInOut(duration: 0.2), value: titleCollapsed)
+        .toolbarVisibility(.hidden, for: .navigationBar)
         .toolbarVisibility(.hidden, for: .tabBar)
         .task { await prepareSequence() }
         .onChange(of: index) { _, newIndex in
@@ -198,7 +177,45 @@ struct AnswerDetailView: View {
                 Task { await loadMore() }
             }
         }
+    }
+
+    /// 自绘顶部栏：返回按钮与问题标题第一行同排，标题可多行向下展开，
+    /// 不用系统导航栏 principal（多行会溢出导航栏、压到状态栏）。
+    /// 刚进入完整显示，上滑看正文后折叠为最多两行，点标题进问题页。
+    private var header: some View {
+        HStack(alignment: .top, spacing: 2) {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Button {
+                if let questionID, !questionID.isEmpty {
+                    push(.question(id: questionID))
+                }
+            } label: {
+                Text(navTitle)
+                    .font(titleCollapsed || navTitle.count > 36
+                          ? .subheadline.weight(.semibold)
+                          : .headline.weight(.bold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(titleCollapsed ? 2 : nil)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 5)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
+        .background(.bar)
     }
 
     /// 上滑一段距离后折叠标题，回到顶部再展开完整标题。
