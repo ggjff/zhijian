@@ -1,0 +1,113 @@
+import SwiftUI
+
+struct RootView: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        @Bindable var session = session
+        TabView {
+            TabStack { HomeView() }
+                .tabItem { Label("首页", systemImage: "house") }
+            TabStack { SearchView() }
+                .tabItem { Label("搜索", systemImage: "magnifyingglass") }
+            TabStack { MeView() }
+                .tabItem { Label("我的", systemImage: "person") }
+        }
+        .sheet(isPresented: $session.showLogin) {
+            LoginView()
+        }
+        .sheet(item: Binding(
+            get: { session.verificationGate.pendingURL.map { VerificationItem(url: $0) } },
+            set: { item in
+                if item == nil {
+                    session.verificationGate.finish(completed: false)
+                }
+            }
+        )) { item in
+            VerificationView(url: item.url)
+        }
+        .overlay(alignment: .bottom) {
+            if let toast = session.toast {
+                Text(toast)
+                    .font(.subheadline)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .shadow(radius: 6)
+                    .padding(.bottom, 64)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: session.toast)
+    }
+}
+
+private struct VerificationItem: Identifiable {
+    var url: URL
+    var id: String { url.absoluteString }
+}
+
+/// 每个 Tab 独立导航栈，统一注册 Route 目的地。
+struct TabStack<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @State private var path: [Route] = []
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            content()
+                .navigationDestination(for: Route.self) { route in
+                    RouteView(route: route)
+                }
+        }
+        .environment(\.pushRoute) { route in
+            path.append(route)
+        }
+    }
+}
+
+struct RouteView: View {
+    let route: Route
+
+    var body: some View {
+        switch route {
+        case .answer(let id, let title):
+            AnswerDetailView(answerID: id, questionTitle: title)
+        case .article(let id):
+            ArticleDetailView(articleID: id)
+        case .question(let id):
+            QuestionView(questionID: id)
+        case .member(let key):
+            ProfileView(memberKey: key)
+        case .pin(let id, let content, let author):
+            PinDetailView(pinID: id, content: content, author: author)
+        case .comments(let resource, let id, let count):
+            CommentsView(resource: APIClient.CommentResource(rawValue: resource) ?? .answers,
+                         resourceID: id, totalCount: count)
+        }
+    }
+}
+
+// MARK: - 路由环境
+
+private struct PushRouteKey: EnvironmentKey {
+    static let defaultValue: (Route) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    var pushRoute: (Route) -> Void {
+        get { self[PushRouteKey.self] }
+        set { self[PushRouteKey.self] = newValue }
+    }
+}
+
+/// 富文本/卡片链接打开：站内走路由，外链走系统。
+struct LinkOpener {
+    var push: (Route) -> Void
+    func open(_ url: URL) {
+        if let route = ZhihuLink.route(for: url) {
+            push(route)
+        } else {
+            UIApplication.shared.open(url)
+        }
+    }
+}

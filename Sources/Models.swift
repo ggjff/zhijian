@@ -1,0 +1,694 @@
+import Foundation
+
+// MARK: - 宽容解码小工具（知乎接口字段类型经常飘）
+
+/// id 可能是字符串也可能是数字，统一成 String。
+struct FlexID: Decodable, Hashable, Sendable {
+    let value: String
+    init(_ value: String) { self.value = value }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self) {
+            value = s
+        } else if let n = try? c.decode(Int64.self) {
+            value = String(n)
+        } else if let d = try? c.decode(Double.self) {
+            value = String(Int64(d))
+        } else {
+            value = ""
+        }
+    }
+}
+
+/// Int 可能是数字也可能是数字字符串。
+struct FlexInt: Decodable, Sendable {
+    let value: Int
+    init(_ value: Int) { self.value = value }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let n = try? c.decode(Int.self) {
+            value = n
+        } else if let d = try? c.decode(Double.self) {
+            value = Int(d)
+        } else if let s = try? c.decode(String.self) {
+            value = Int(s) ?? 0
+        } else {
+            value = 0
+        }
+    }
+}
+
+/// Bool 可能是 true/false 也可能是 0/1。
+struct FlexBool: Decodable, Sendable {
+    let value: Bool
+    init(_ value: Bool) { self.value = value }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let b = try? c.decode(Bool.self) {
+            value = b
+        } else if let n = try? c.decode(Int.self) {
+            value = n != 0
+        } else {
+            value = false
+        }
+    }
+}
+
+extension KeyedDecodingContainer {
+    func flexID(_ key: Key) -> String? {
+        ((try? decodeIfPresent(FlexID.self, forKey: key)) ?? nil)?.value
+    }
+    func flexInt(_ key: Key) -> Int? {
+        ((try? decodeIfPresent(FlexInt.self, forKey: key)) ?? nil)?.value
+    }
+    func flexBool(_ key: Key) -> Bool? {
+        ((try? decodeIfPresent(FlexBool.self, forKey: key)) ?? nil)?.value
+    }
+    func string(_ key: Key) -> String? {
+        (try? decodeIfPresent(String.self, forKey: key)) ?? nil
+    }
+}
+
+// MARK: - 基础模型
+
+struct Paging: Decodable, Sendable {
+    var isEnd: Bool = true
+    var next: String = ""
+    var totals: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case isEnd = "is_end"
+        case next, totals
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        isEnd = c.flexBool(.isEnd) ?? true
+        next = c.string(.next) ?? ""
+        totals = c.flexInt(.totals)
+    }
+}
+
+struct Author: Decodable, Sendable, Hashable {
+    var id: String = ""
+    var name: String = ""
+    var avatarURL: String?
+    var headline: String?
+    var urlToken: String?
+    var isFollowing: Bool = false
+    var isOrg: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, headline
+        case avatarURL = "avatar_url"
+        case urlToken = "url_token"
+        case isFollowing = "is_following"
+        case isOrg = "is_org"
+    }
+    init() {}
+    init(id: String, name: String, avatarURL: String?, headline: String?,
+         urlToken: String?, isFollowing: Bool) {
+        self.id = id
+        self.name = name
+        self.avatarURL = avatarURL
+        self.headline = headline
+        self.urlToken = urlToken
+        self.isFollowing = isFollowing
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        name = c.string(.name) ?? ""
+        avatarURL = c.string(.avatarURL)
+        headline = c.string(.headline)
+        urlToken = c.string(.urlToken)
+        isFollowing = c.flexBool(.isFollowing) ?? false
+        isOrg = c.flexBool(.isOrg) ?? false
+    }
+    /// 跳转主页用的标识：优先 url_token，没有就用 id。
+    var profileKey: String? {
+        if let t = urlToken, !t.isEmpty { return t }
+        return id.isEmpty ? nil : id
+    }
+}
+
+struct Topic: Decodable, Sendable, Hashable {
+    var id: String = ""
+    var name: String = ""
+    enum CodingKeys: String, CodingKey { case id, name }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        name = c.string(.name) ?? ""
+    }
+}
+
+struct PaidInfo: Decodable, Sendable {
+    var isPaid: Bool = false
+    enum CodingKeys: String, CodingKey { case isPaid = "is_paid" }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        isPaid = c.flexBool(.isPaid) ?? false
+    }
+}
+
+struct Relationship: Decodable, Sendable {
+    var voting: Int = 0
+    var isFavorited: Bool = false
+    var isFollowing: Bool = false
+    var isAuthor: Bool = false
+    enum CodingKeys: String, CodingKey {
+        case voting
+        case isFavorited = "is_favorited"
+        case isFollowing = "is_following"
+        case isAuthor = "is_author"
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        voting = c.flexInt(.voting) ?? 0
+        isFavorited = c.flexBool(.isFavorited) ?? false
+        isFollowing = c.flexBool(.isFollowing) ?? false
+        isAuthor = c.flexBool(.isAuthor) ?? false
+    }
+}
+
+// MARK: - 问题 / 回答 / 文章
+
+struct Question: Decodable, Sendable, Identifiable {
+    var id: String = ""
+    var title: String = ""
+    var detail: String?
+    var excerpt: String?
+    var answerCount: Int = 0
+    var commentCount: Int = 0
+    var followerCount: Int = 0
+    var visitCount: Int = 0
+    var topics: [Topic] = []
+    var author: Author?
+    var relationship: Relationship?
+    var created: Int = 0
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, detail, excerpt, topics, author, relationship, created
+        case answerCount = "answer_count"
+        case commentCount = "comment_count"
+        case followerCount = "follower_count"
+        case visitCount = "visit_count"
+    }
+    init() {}
+    init(id: String, title: String) {
+        self.id = id
+        self.title = title
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        title = c.string(.title) ?? ""
+        detail = c.string(.detail)
+        excerpt = c.string(.excerpt)
+        answerCount = c.flexInt(.answerCount) ?? 0
+        commentCount = c.flexInt(.commentCount) ?? 0
+        followerCount = c.flexInt(.followerCount) ?? 0
+        visitCount = c.flexInt(.visitCount) ?? 0
+        topics = (try? c.decodeIfPresent([Topic].self, forKey: .topics)) ?? []
+        author = try? c.decodeIfPresent(Author.self, forKey: .author)
+        relationship = try? c.decodeIfPresent(Relationship.self, forKey: .relationship)
+        created = c.flexInt(.created) ?? 0
+    }
+}
+
+struct Answer: Decodable, Sendable, Identifiable {
+    var id: String = ""
+    var question: Question?
+    var author: Author?
+    var content: String = ""
+    var excerpt: String = ""
+    var voteupCount: Int = 0
+    var commentCount: Int = 0
+    var favlistsCount: Int = 0
+    var createdTime: Int = 0
+    var updatedTime: Int = 0
+    var relationship: Relationship?
+    var thumbnail: String?
+    var ipInfo: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, question, author, content, excerpt, relationship, thumbnail
+        case voteupCount = "voteup_count"
+        case commentCount = "comment_count"
+        case favlistsCount = "favlists_count"
+        case createdTime = "created_time"
+        case updatedTime = "updated_time"
+        case ipInfo = "ip_info"
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        question = try? c.decodeIfPresent(Question.self, forKey: .question)
+        author = try? c.decodeIfPresent(Author.self, forKey: .author)
+        content = c.string(.content) ?? ""
+        excerpt = c.string(.excerpt) ?? ""
+        voteupCount = c.flexInt(.voteupCount) ?? 0
+        commentCount = c.flexInt(.commentCount) ?? 0
+        favlistsCount = c.flexInt(.favlistsCount) ?? 0
+        createdTime = c.flexInt(.createdTime) ?? 0
+        updatedTime = c.flexInt(.updatedTime) ?? 0
+        relationship = try? c.decodeIfPresent(Relationship.self, forKey: .relationship)
+        thumbnail = c.string(.thumbnail)
+        ipInfo = c.string(.ipInfo)
+    }
+}
+
+struct Article: Decodable, Sendable, Identifiable {
+    var id: String = ""
+    var title: String = ""
+    var content: String = ""
+    var excerpt: String = ""
+    var author: Author?
+    var voteupCount: Int = 0
+    var commentCount: Int = 0
+    var favlistsCount: Int = 0
+    var created: Int = 0
+    var updated: Int = 0
+    var relationship: Relationship?
+    var imageURL: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, content, excerpt, author, relationship, created, updated
+        case voteupCount = "voteup_count"
+        case commentCount = "comment_count"
+        case favlistsCount = "favlists_count"
+        case imageURL = "image_url"
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        title = c.string(.title) ?? ""
+        content = c.string(.content) ?? ""
+        excerpt = c.string(.excerpt) ?? ""
+        author = try? c.decodeIfPresent(Author.self, forKey: .author)
+        voteupCount = c.flexInt(.voteupCount) ?? 0
+        commentCount = c.flexInt(.commentCount) ?? 0
+        favlistsCount = c.flexInt(.favlistsCount) ?? 0
+        created = c.flexInt(.created) ?? 0
+        updated = c.flexInt(.updated) ?? 0
+        relationship = try? c.decodeIfPresent(Relationship.self, forKey: .relationship)
+        imageURL = c.string(.imageURL)
+    }
+}
+
+struct ListResponse<T: Decodable & Sendable>: Decodable, Sendable {
+    var data: [T] = []
+    var paging: Paging?
+    enum CodingKeys: String, CodingKey { case data, paging }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        data = (try? c.decodeIfPresent([T].self, forKey: .data)) ?? []
+        paging = try? c.decodeIfPresent(Paging.self, forKey: .paging)
+    }
+}
+
+// MARK: - 信息流（归一化卡片）
+
+enum FeedKind: String, Sendable {
+    case answer, article, question, pin, video, people, topic, unknown
+}
+
+struct FeedCard: Identifiable, Sendable, Hashable {
+    var id: String
+    var kind: FeedKind
+    var title: String = ""
+    var excerpt: String = ""
+    var author: Author?
+    var questionID: String?
+    var voteCount: Int = 0
+    var commentCount: Int = 0
+    var answerCount: Int = 0
+    var followerCount: Int = 0
+    var thumbnail: String?
+    var actionText: String?
+    var rank: Int?
+    var hotValue: String?
+    var createdTime: Int = 0
+    /// pin 的正文 HTML（详情页直接渲染，不再请求）
+    var pinContent: String?
+}
+
+/// feed 接口原始条目，只取归一化需要的字段。
+struct RawFeedItem: Decodable, Sendable {
+    var type: String?
+    var target: RawFeedTarget?
+    var actors: [Author]?
+    var actionText: String?
+    var brief: String?
+
+    enum CodingKeys: String, CodingKey {
+        case type, target, actors, brief
+        case actionText = "action_text"
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        type = c.string(.type)
+        target = try? c.decodeIfPresent(RawFeedTarget.self, forKey: .target)
+        actors = try? c.decodeIfPresent([Author].self, forKey: .actors)
+        actionText = c.string(.actionText)
+        brief = c.string(.brief)
+    }
+}
+
+struct RawFeedTarget: Decodable, Sendable {
+    var id: String = ""
+    var type: String = ""
+    var title: String?
+    var excerptTitle: String?
+    var excerpt: String?
+    var excerptNew: String?
+    var contentText: String?
+    var author: Author?
+    var question: Question?
+    var voteupCount: Int = 0
+    var likeCount: Int = 0
+    var commentCount: Int = 0
+    var answerCount: Int = 0
+    var followerCount: Int = 0
+    var thumbnail: String?
+    var imageURL: String?
+    var createdTime: Int = 0
+    var created: Int = 0
+    var url: String?
+    // 热榜字段
+    var titleArea: TextArea?
+    var excerptArea: TextArea?
+    var imageArea: ImageArea?
+    var metricsArea: TextArea?
+    var link: LinkArea?
+    // pin 内容可能是字符串也可能是 segment 数组
+    var pinSegments: [PinSegment]?
+    var paidInfo: PaidInfo?
+
+    struct TextArea: Decodable, Sendable {
+        var text: String?
+    }
+    struct ImageArea: Decodable, Sendable {
+        var url: String?
+    }
+    struct LinkArea: Decodable, Sendable {
+        var url: String?
+    }
+    struct PinSegment: Decodable, Sendable {
+        var type: String?
+        var content: String?
+        var ownText: String?
+        var thumbnail: String?
+        var url: String?
+        enum CodingKeys: String, CodingKey {
+            case type, content, thumbnail, url
+            case ownText = "own_text"
+        }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            type = c.string(.type)
+            content = c.string(.content)
+            ownText = c.string(.ownText)
+            thumbnail = c.string(.thumbnail)
+            url = c.string(.url)
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, type, title, excerpt, author, question, thumbnail, url, content
+        case excerptTitle = "excerpt_title"
+        case excerptNew = "excerpt_new"
+        case voteupCount = "voteup_count"
+        case likeCount = "like_count"
+        case commentCount = "comment_count"
+        case answerCount = "answer_count"
+        case followerCount = "follower_count"
+        case imageURL = "image_url"
+        case createdTime = "created_time"
+        case created
+        case titleArea = "title_area"
+        case excerptArea = "excerpt_area"
+        case imageArea = "image_area"
+        case metricsArea = "metrics_area"
+        case link
+        case paidInfo = "paid_info"
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        type = c.string(.type) ?? ""
+        title = c.string(.title)
+        excerptTitle = c.string(.excerptTitle)
+        excerpt = c.string(.excerpt)
+        excerptNew = c.string(.excerptNew)
+        author = try? c.decodeIfPresent(Author.self, forKey: .author)
+        question = try? c.decodeIfPresent(Question.self, forKey: .question)
+        voteupCount = c.flexInt(.voteupCount) ?? 0
+        likeCount = c.flexInt(.likeCount) ?? 0
+        commentCount = c.flexInt(.commentCount) ?? 0
+        answerCount = c.flexInt(.answerCount) ?? 0
+        followerCount = c.flexInt(.followerCount) ?? 0
+        thumbnail = c.string(.thumbnail)
+        imageURL = c.string(.imageURL)
+        createdTime = c.flexInt(.createdTime) ?? 0
+        created = c.flexInt(.created) ?? 0
+        url = c.string(.url)
+        titleArea = try? c.decodeIfPresent(TextArea.self, forKey: .titleArea)
+        excerptArea = try? c.decodeIfPresent(TextArea.self, forKey: .excerptArea)
+        imageArea = try? c.decodeIfPresent(ImageArea.self, forKey: .imageArea)
+        metricsArea = try? c.decodeIfPresent(TextArea.self, forKey: .metricsArea)
+        link = try? c.decodeIfPresent(LinkArea.self, forKey: .link)
+        paidInfo = try? c.decodeIfPresent(PaidInfo.self, forKey: .paidInfo)
+        if let s = c.string(.content) {
+            contentText = s
+        } else {
+            pinSegments = try? c.decodeIfPresent([PinSegment].self, forKey: .content)
+        }
+    }
+}
+
+// MARK: - 评论
+
+struct Comment: Decodable, Sendable, Identifiable {
+    var id: String = ""
+    var content: String = ""
+    var author: Author?
+    var replyToAuthor: Author?
+    var likeCount: Int = 0
+    var liked: Bool = false
+    var childCommentCount: Int = 0
+    var childComments: [Comment] = []
+    var createdTime: Int = 0
+    var addressText: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, content, author
+        case replyToAuthor = "reply_to_author"
+        case likeCount = "like_count"
+        case voteCount = "vote_count"
+        case liked
+        case relationship
+        case childCommentCount = "child_comment_count"
+        case childComments = "child_comments"
+        case createdTime = "created_time"
+        case addressText = "address_text"
+        case commentTag = "comment_tag"
+    }
+    private struct Tag: Decodable {
+        var type: String?
+        var text: String?
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        content = c.string(.content) ?? ""
+        author = Comment.decodeAuthor(c, .author)
+        replyToAuthor = Comment.decodeAuthor(c, .replyToAuthor)
+        likeCount = c.flexInt(.likeCount) ?? c.flexInt(.voteCount) ?? 0
+        if let b = c.flexBool(.liked) {
+            liked = b
+        } else if let rel = try? c.decodeIfPresent(Relationship.self, forKey: .relationship) {
+            liked = (rel?.voting ?? 0) > 0
+        }
+        childCommentCount = c.flexInt(.childCommentCount) ?? 0
+        childComments = (try? c.decodeIfPresent([Comment].self, forKey: .childComments)) ?? []
+        createdTime = c.flexInt(.createdTime) ?? 0
+        addressText = c.string(.addressText)
+        if addressText == nil,
+           let tags = try? c.decodeIfPresent([Tag].self, forKey: .commentTag) {
+            addressText = tags?.first(where: { $0.type == "ip_info" })?.text
+        }
+    }
+
+    var ipLabel: String? { addressText }
+
+    /// v5 作者结构扁平化：author 可能是 {member: {...}} 也可能直接是 member。
+    private struct AuthorWrapper: Decodable {
+        var member: Author?
+        var direct: Author?
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            member = try? c.decodeIfPresent(Author.self, forKey: .member)
+            direct = try? Author(from: decoder)
+        }
+        enum CodingKeys: String, CodingKey { case member }
+    }
+    private static func decodeAuthor(
+        _ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys
+    ) -> Author? {
+        guard let w = try? c.decodeIfPresent(AuthorWrapper.self, forKey: key) else {
+            return nil
+        }
+        if let m = w?.member, !m.name.isEmpty { return m }
+        return w?.direct
+    }
+}
+
+// MARK: - 用户
+
+struct Member: Decodable, Sendable, Identifiable {
+    var id: String = ""
+    var name: String = ""
+    var avatarURL: String?
+    var headline: String?
+    var descriptionText: String?
+    var coverURL: String?
+    var urlToken: String?
+    var answerCount: Int = 0
+    var articlesCount: Int = 0
+    var questionCount: Int = 0
+    var pinsCount: Int = 0
+    var followerCount: Int = 0
+    var followingCount: Int = 0
+    var voteupCount: Int = 0
+    var thankedCount: Int = 0
+    var favoritedCount: Int = 0
+    var isFollowing: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, headline
+        case avatarURL = "avatar_url"
+        case descriptionText = "description"
+        case coverURL = "cover_url"
+        case urlToken = "url_token"
+        case answerCount = "answer_count"
+        case articlesCount = "articles_count"
+        case questionCount = "question_count"
+        case pinsCount = "pins_count"
+        case followerCount = "follower_count"
+        case followingCount = "following_count"
+        case voteupCount = "voteup_count"
+        case thankedCount = "thanked_count"
+        case favoritedCount = "favorited_count"
+        case isFollowing = "is_following"
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        name = c.string(.name) ?? ""
+        avatarURL = c.string(.avatarURL)
+        headline = c.string(.headline)
+        descriptionText = c.string(.descriptionText)
+        coverURL = c.string(.coverURL)
+        urlToken = c.string(.urlToken)
+        answerCount = c.flexInt(.answerCount) ?? 0
+        articlesCount = c.flexInt(.articlesCount) ?? 0
+        questionCount = c.flexInt(.questionCount) ?? 0
+        pinsCount = c.flexInt(.pinsCount) ?? 0
+        followerCount = c.flexInt(.followerCount) ?? 0
+        followingCount = c.flexInt(.followingCount) ?? 0
+        voteupCount = c.flexInt(.voteupCount) ?? 0
+        thankedCount = c.flexInt(.thankedCount) ?? 0
+        favoritedCount = c.flexInt(.favoritedCount) ?? 0
+        isFollowing = c.flexBool(.isFollowing) ?? false
+    }
+    var profileKey: String {
+        if let t = urlToken, !t.isEmpty { return t }
+        return id
+    }
+    var asAuthor: Author {
+        Author(id: id, name: name, avatarURL: avatarURL, headline: headline,
+               urlToken: urlToken, isFollowing: isFollowing)
+    }
+}
+
+// MARK: - 搜索
+
+struct SearchItem: Decodable, Sendable, Identifiable {
+    var id: String { "\(object?.type ?? "")-\(object?.id ?? "")" }
+    var object: SearchObject?
+    enum CodingKeys: String, CodingKey { case object }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        object = try? c.decodeIfPresent(SearchObject.self, forKey: .object)
+    }
+}
+
+struct SearchObject: Decodable, Sendable {
+    var id: String = ""
+    var type: String = ""
+    var name: String?
+    var title: String?
+    var excerpt: String?
+    var excerptTitle: String?
+    var headline: String?
+    var avatarURL: String?
+    var urlToken: String?
+    var author: Author?
+    var question: Question?
+    var voteupCount: Int = 0
+    var commentCount: Int = 0
+    var followerCount: Int = 0
+    var answerCount: Int = 0
+    var thumbnail: String?
+    var content: String?
+    var displayTitle: String {
+        title ?? name ?? excerptTitle ?? question?.title ?? ""
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, type, name, title, excerpt, headline, author, question, content
+        case excerptTitle = "excerpt_title"
+        case avatarURL = "avatar_url"
+        case urlToken = "url_token"
+        case voteupCount = "voteup_count"
+        case commentCount = "comment_count"
+        case followerCount = "follower_count"
+        case answerCount = "answer_count"
+        case thumbnailInfo = "thumbnail_info"
+    }
+    private struct ThumbnailInfo: Decodable {
+        struct Thumb: Decodable { var url: String? }
+        var thumbnails: [Thumb]?
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        type = c.string(.type) ?? ""
+        name = c.string(.name)
+        title = c.string(.title)
+        excerpt = c.string(.excerpt)
+        excerptTitle = c.string(.excerptTitle)
+        headline = c.string(.headline)
+        content = c.string(.content)
+        avatarURL = c.string(.avatarURL)
+        urlToken = c.string(.urlToken)
+        author = try? c.decodeIfPresent(Author.self, forKey: .author)
+        question = try? c.decodeIfPresent(Question.self, forKey: .question)
+        voteupCount = c.flexInt(.voteupCount) ?? 0
+        commentCount = c.flexInt(.commentCount) ?? 0
+        followerCount = c.flexInt(.followerCount) ?? 0
+        answerCount = c.flexInt(.answerCount) ?? 0
+        if let info = try? c.decodeIfPresent(ThumbnailInfo.self, forKey: .thumbnailInfo) {
+            thumbnail = info?.thumbnails?.first?.url
+        }
+    }
+}

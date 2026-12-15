@@ -1,0 +1,278 @@
+import SwiftUI
+
+struct HomeView: View {
+    @Environment(SessionStore.self) private var session
+    @State private var tab: APIClient.FeedTab = .recommend
+    @State private var feeds: [APIClient.FeedTab: FeedState] = [:]
+
+    struct FeedState {
+        var cards: [FeedCard] = []
+        var nextURL: String?
+        var isEnd = false
+        var loading = false
+        var loaded = false
+        var error: String?
+    }
+
+    private var state: FeedState { feeds[tab] ?? FeedState() }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("频道", selection: $tab) {
+                ForEach(APIClient.FeedTab.allCases, id: \.self) { t in
+                    Text(t.rawValue).tag(t)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Theme.pageBackground)
+
+            feedList
+        }
+        .background(Theme.pageBackground)
+        .navigationTitle("知简")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: tab) {
+            await loadIfNeeded(tab)
+        }
+        .onChange(of: session.state) { _, _ in
+            // 登录态变化后刷新当前频道
+            Task { await refresh(tab) }
+        }
+    }
+
+    @ViewBuilder
+    private var feedList: some View {
+        if state.cards.isEmpty && state.loading {
+            LoadingView()
+        } else if state.cards.isEmpty, let error = state.error {
+            ErrorView(message: error) {
+                Task { await refresh(tab) }
+            }
+        } else if state.cards.isEmpty && state.loaded {
+            EmptyStateView(text: tab == .following && !session.isLoggedIn
+                      ? "登录后查看关注动态" : "暂无内容")
+        } else {
+            List {
+                ForEach(state.cards) { card in
+                    FeedCardRow(card: card)
+                        .listRowInsets(EdgeInsets(top: 6, leading: 16,
+                                                  bottom: 6, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                        .onAppear {
+                            if card.id == state.cards.last?.id {
+                                Task { await loadMore(tab) }
+                            }
+                        }
+                }
+                if state.loading && !state.cards.isEmpty {
+                    LoadMoreFooter()
+                        .listRowBackground(Color.clear)
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .refreshable {
+                await refresh(tab)
+            }
+        }
+    }
+
+    private func accountKey() -> String {
+        session.me?.profileKey ?? "guest"
+    }
+
+    private func loadIfNeeded(_ t: APIClient.FeedTab) async {
+        await session.ready()
+        var s = feeds[t] ?? FeedState()
+        guard !s.loaded, !s.loading else { return }
+        // 快照秒开（推荐/热榜），后台再刷新
+        if t != .following,
+           let cached = FeedSnapshotStore.load(tab: t.rawValue,
+                                               account: accountKey()),
+           !cached.isEmpty {
+            s.cards = cached
+            feeds[t] = s
+        }
+        await refresh(t)
+    }
+
+    private func refresh(_ t: APIClient.FeedTab) async {
+        var s = feeds[t] ?? FeedState()
+        guard !s.loading else { return }
+        s.loading = true
+        s.error = nil
+        feeds[t] = s
+        do {
+            let page = try await session.api.feed(tab: t)
+            s.cards = dedupe(page.cards)
+            s.nextURL = page.nextURL
+            s.isEnd = page.isEnd
+            s.loaded = true
+            if t != .following {
+                FeedSnapshotStore.save(tab: t.rawValue,
+                                       account: accountKey(), cards: s.cards)
+            }
+        } catch {
+            if s.cards.isEmpty {
+                s.error = (error as? APIError)?.errorDescription
+                    ?? error.localizedDescription
+            } else {
+                session.showToast("刷新失败")
+            }
+            s.loaded = true
+        }
+        s.loading = false
+        feeds[t] = s
+    }
+
+    private func loadMore(_ t: APIClient.FeedTab) async {
+        var s = feeds[t] ?? FeedState()
+        guard !s.loading, !s.isEnd, let next = s.nextURL else { return }
+        s.loading = true
+        feeds[t] = s
+        do {
+            let page = try await session.api.feed(
+                tab: t, nextURL: next, rankOffset: s.cards.count)
+            s.cards = dedupe(s.cards + page.cards)
+            s.nextURL = page.nextURL
+            s.isEnd = page.isEnd
+        } catch {
+            s.isEnd = true
+        }
+        s.loading = false
+        feeds[t] = s
+    }
+
+    private func dedupe(_ cards: [FeedCard]) -> [FeedCard] {
+        var seen = Set<String>()
+        return cards.filter { seen.insert($0.id).inserted }
+    }
+}
+
+struct FeedCardRow: View {
+    let card: FeedCard
+    @Environment(\.pushRoute) private var push
+
+    var body: some View {
+        Button {
+            open()
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                if let action = card.actionText, !action.isEmpty {
+                    Text(action)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        titleView
+                        if !card.excerpt.isEmpty {
+                            Text(card.excerpt)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(3)
+                                .multilineTextAlignment(.leading)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let thumb = card.thumbnail, let u = URL(string: thumb) {
+                        AsyncImage(url: u) { phase in
+                            switch phase {
+                            case .success(let image):
+                                image.resizable().scaledToFill()
+                            default:
+                                Color.secondary.opacity(0.12)
+                            }
+                        }
+                        .frame(width: 96, height: 72)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                }
+                footer
+            }
+            .padding(14)
+            .background(Theme.cardBackground,
+                        in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var titleView: some View {
+        HStack(alignment: .top, spacing: 8) {
+            if let rank = card.rank {
+                Text("\(rank)")
+                    .font(.headline.bold())
+                    .foregroundStyle(rank <= 3 ? Color.orange : .secondary)
+            }
+            if !card.title.isEmpty {
+                Text(card.title)
+                    .font(.headline)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
+            } else if card.kind == .pin, let author = card.author {
+                Text(author.name).font(.headline)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var footer: some View {
+        HStack(spacing: 14) {
+            if let author = card.author, !author.name.isEmpty, card.rank == nil {
+                HStack(spacing: 5) {
+                    AvatarView(url: author.avatarURL, size: 18)
+                    Text(author.name).lineLimit(1)
+                }
+            }
+            if let hot = card.hotValue, !hot.isEmpty {
+                Label(hot, systemImage: "flame")
+            }
+            if card.voteCount > 0 {
+                Label(Format.count(card.voteCount), systemImage: "arrowtriangle.up")
+            }
+            if card.commentCount > 0 {
+                Label(Format.count(card.commentCount), systemImage: "text.bubble")
+            }
+            if card.kind == .question && card.answerCount > 0 {
+                Text("\(Format.count(card.answerCount)) 回答")
+            }
+            Spacer()
+            Text(kindLabel)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+
+    private var kindLabel: String {
+        switch card.kind {
+        case .answer: return "回答"
+        case .article: return "文章"
+        case .question: return "问题"
+        case .pin: return "想法"
+        case .video: return "视频"
+        default: return ""
+        }
+    }
+
+    private func open() {
+        let rawID = card.id.split(separator: "-", maxSplits: 1)
+            .last.map(String.init) ?? card.id
+        switch card.kind {
+        case .answer:
+            push(.answer(id: rawID, title: card.title.isEmpty ? nil : card.title))
+        case .article:
+            push(.article(id: rawID))
+        case .question:
+            push(.question(id: card.questionID ?? rawID))
+        case .pin:
+            push(.pin(id: rawID, content: card.pinContent, author: card.author))
+        default:
+            break
+        }
+    }
+}

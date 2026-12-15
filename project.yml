@@ -1,0 +1,47 @@
+name: Zhijian
+options:
+  bundleIdPrefix: com.ggjff
+  deploymentTarget:
+    iOS: "18.4"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.4"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Zhijian:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.4"
+    sources:
+      - path: Sources
+      - path: Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ggjff.zhijian
+        PRODUCT_NAME: Zhijian
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_EMIT_LOC_STRINGS: YES
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: 知简
+        CFBundleName: Zhijian
+        UILaunchStoryboardName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+schemes:
+  Zhijian:
+    build:
+      targets:
+        Zhijian: all
+    run:
+      config: Debug
+    archive:
+      config: Release

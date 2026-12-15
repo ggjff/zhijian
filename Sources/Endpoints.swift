@@ -1,0 +1,509 @@
+import Foundation
+
+/// 端点层：include 串与路径抄自 huamurui/zhihu-minus-minus（GPL-3.0）。
+/// 公开读接口在登录态被风控时回退游客接口；写操作/私有接口绝不走游客。
+extension APIClient {
+
+    // MARK: 信息流
+
+    enum FeedTab: String, CaseIterable, Sendable {
+        case recommend = "推荐"
+        case hot = "热榜"
+        case following = "关注"
+    }
+
+    struct FeedPage: Sendable {
+        var cards: [FeedCard]
+        var nextURL: String?
+        var isEnd: Bool
+    }
+
+    private func feedPage(from data: Data, rankOffset: Int) throws -> FeedPage {
+        let resp: ListResponse<RawFeedItem>
+        do {
+            resp = try JSONDecoder().decode(ListResponse<RawFeedItem>.self, from: data)
+        } catch {
+            throw APIError.decode(String(describing: error).prefix(120).description)
+        }
+        var cards: [FeedCard] = []
+        for (i, item) in resp.data.enumerated() {
+            if let card = Self.normalize(item, rank: rankOffset + i + 1) {
+                cards.append(card)
+            }
+        }
+        let paging = resp.paging
+        return FeedPage(cards: cards,
+                        nextURL: (paging?.next.isEmpty == false) ? paging?.next : nil,
+                        isEnd: paging?.isEnd ?? true)
+    }
+
+    func feed(tab: FeedTab, nextURL: String? = nil,
+              rankOffset: Int = 0) async throws -> FeedPage {
+        if let nextURL, let url = URL(string: nextURL), APIClient.isAllowed(url) {
+            let headers = Self.appHeaders(for: url)
+            let data = try await getData(url, extraHeaders: headers)
+            return try feedPage(from: data, rankOffset: rankOffset)
+        }
+        switch tab {
+        case .recommend:
+            if await isLoggedIn {
+                do {
+                    let url = ZhihuURL.make(ZhihuURL.web,
+                        "/api/v3/feed/topstory/recommend", [("limit", "10")])
+                    return try feedPage(from: try await getData(url), rankOffset: 0)
+                } catch let e as APIError where e.isRiskControl {
+                    return try await guestRecommend()
+                }
+            }
+            return try await guestRecommend()
+        case .hot:
+            let url = ZhihuURL.make(ZhihuURL.web,
+                "/api/v3/feed/topstory/hot-lists/total", [("limit", "50")])
+            do {
+                return try feedPage(from: try await getData(url), rankOffset: 0)
+            } catch let e as APIError where e.isRiskControl {
+                // 热榜是公开读：去掉登录 cookie 再试一次
+                return try feedPage(
+                    from: try await getData(url, auth: .guest), rankOffset: 0)
+            }
+        case .following:
+            if await isLoggedIn {
+                let url = ZhihuURL.make(ZhihuURL.web, "/api/v3/moments",
+                                        [("limit", "10")])
+                return try feedPage(from: try await getData(url), rankOffset: 0)
+            }
+            let url = Self.appMomentsURL()
+            let data = try await getData(url, extraHeaders: Self.appHeaders(for: url))
+            return try feedPage(from: data, rankOffset: 0)
+        }
+    }
+
+    private func guestRecommend() async throws -> FeedPage {
+        let url = Self.appRecommendURL()
+        do {
+            let data = try await getData(url, extraHeaders: Self.appHeaders(for: url))
+            return try feedPage(from: data, rankOffset: 0)
+        } catch let e as APIError where e.isRiskControl {
+            let fallback = ZhihuURL.make(ZhihuURL.web,
+                "/api/v3/explore/guest/feeds",
+                [("limit", "15"), ("ws_qiangzhisafe", "0")])
+            return try feedPage(from: try await getData(fallback), rankOffset: 0)
+        }
+    }
+
+    static func appRecommendURL() -> URL {
+        ZhihuURL.make(ZhihuURL.appAPI, "/topstory/recommend", [
+            ("action", "down"), ("ad_interval", "-10"), ("after_id", "0"),
+            ("end_offset", "0"), ("page_number", "1"), ("start_type", "cold"),
+            ("refresh_scene", "0"), ("device", "pad"),
+            ("short_container_setting_value", "0"),
+            ("include_guide_relation", "false"),
+            ("is_feed_first_request", "1"),
+        ])
+    }
+
+    static func appMomentsURL() -> URL {
+        ZhihuURL.make(ZhihuURL.appAPI, "/moments_v3", [
+            ("action", "down"), ("ad_index", "7"), ("ad_slot_position", "7"),
+            ("feed_type", "timeline"), ("moment_start_offset", "0"),
+            ("offset", "0"), ("page_num", "1"), ("session_id", ""),
+        ])
+    }
+
+    static func appHeaders(for url: URL) -> [String: String] {
+        switch url.path {
+        case "/topstory/recommend":
+            return ["x-api-version": "3.1.8", "x-page-id": "44",
+                    "x-close-recommend": "0", "x-feed-prefetch": "0"]
+        case "/moments_v3":
+            return ["x-api-version": "3.0.93", "x-page-id": "43",
+                    "x-moments-ab-param": "follow_tab=1"]
+        default:
+            if url.host == "api.zhihu.com" {
+                return ["x-api-version": "3.0.93", "x-page-id": "172"]
+            }
+            return [:]
+        }
+    }
+
+    static func normalize(_ item: RawFeedItem, rank: Int) -> FeedCard? {
+        guard let t = item.target else { return nil }
+        // 广告/推广卡、盐选付费内容直接丢弃
+        if t.type == "ad" || item.type == "ad" { return nil }
+        if t.paidInfo?.isPaid == true { return nil }
+        var card = FeedCard(id: "", kind: .unknown)
+        card.author = t.author ?? item.actors?.first
+        card.actionText = item.actionText
+        card.voteCount = max(t.voteupCount, t.likeCount)
+        card.commentCount = t.commentCount
+        card.thumbnail = t.thumbnail ?? t.imageURL ?? t.imageArea?.url
+        card.createdTime = t.createdTime != 0 ? t.createdTime : t.created
+
+        switch t.type {
+        case "answer":
+            card.kind = .answer
+            card.id = "answer-\(t.id)"
+            card.title = t.question?.title ?? t.excerptTitle ?? ""
+            card.questionID = t.question?.id
+            card.excerpt = Self.plainText(t.excerpt ?? t.excerptNew ?? "")
+        case "article":
+            card.kind = .article
+            card.id = "article-\(t.id)"
+            card.title = t.title ?? ""
+            card.excerpt = Self.plainText(t.excerpt ?? t.excerptNew ?? "")
+        case "question":
+            card.kind = .question
+            card.id = "question-\(t.id)"
+            card.title = t.title ?? ""
+            card.excerpt = Self.plainText(t.excerpt ?? "")
+            card.answerCount = t.answerCount
+            card.followerCount = t.followerCount
+        case "pin":
+            card.kind = .pin
+            card.id = "pin-\(t.id)"
+            let segments = t.pinSegments ?? []
+            let text = segments.compactMap { $0.ownText ?? $0.content }
+                .joined(separator: "\n")
+            card.excerpt = Self.plainText(t.contentText ?? text)
+            card.pinContent = t.contentText ?? Self.pinHTML(segments)
+            if card.thumbnail == nil {
+                card.thumbnail = segments.first(where: { $0.thumbnail != nil })?.thumbnail
+            }
+        case "zvideo", "video":
+            card.kind = .video
+            card.id = "video-\(t.id)"
+            card.title = t.title ?? t.excerptTitle ?? ""
+            card.excerpt = Self.plainText(t.excerpt ?? "")
+        default:
+            // 热榜条目：target 带 title_area/link
+            if let title = t.titleArea?.text {
+                card.kind = .question
+                card.title = title
+                card.excerpt = t.excerptArea?.text ?? ""
+                card.hotValue = t.metricsArea?.text
+                card.rank = rank
+                if let link = t.link?.url,
+                   let qid = Self.questionID(from: link) {
+                    card.id = "hot-\(qid)"
+                    card.questionID = qid
+                } else {
+                    card.id = "hot-\(rank)-\(title)"
+                }
+                return card
+            }
+            return nil
+        }
+        if card.id.hasSuffix("-") || card.id.isEmpty { return nil }
+        return card
+    }
+
+    static func pinHTML(_ segments: [RawFeedTarget.PinSegment]) -> String {
+        var html = ""
+        for s in segments {
+            switch s.type {
+            case "image":
+                if let u = s.url ?? s.thumbnail {
+                    html += "<p><img src=\"\(u)\"></p>"
+                }
+            case "link":
+                if let u = s.url {
+                    html += "<p><a href=\"\(u)\">\(s.ownText ?? u)</a></p>"
+                }
+            default:
+                if let text = s.ownText ?? s.content, !text.isEmpty {
+                    html += "<p>\(text)</p>"
+                }
+            }
+        }
+        return html
+    }
+
+    static func questionID(from urlString: String) -> String? {
+        guard let comps = URLComponents(string: urlString) else { return nil }
+        let parts = comps.path.split(separator: "/").map(String.init)
+        if let i = parts.firstIndex(of: "question"), i + 1 < parts.count {
+            return parts[i + 1]
+        }
+        return nil
+    }
+
+    static func plainText(_ html: String) -> String {
+        var s = html
+        s = s.replacingOccurrences(of: "<br\\s*/?>", with: "\n",
+                                   options: .regularExpression)
+        s = s.replacingOccurrences(of: "<[^>]+>", with: "",
+                                   options: .regularExpression)
+        s = s.replacingOccurrences(of: "&nbsp;", with: " ")
+            .replacingOccurrences(of: "&amp;", with: "&")
+            .replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&#39;", with: "'")
+        return s.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    // MARK: 问题 / 回答 / 文章
+
+    static let questionInclude =
+        "detail,excerpt,answer_count,comment_count,follower_count,visit_count,topics,relationship.is_following,relationship.is_author,relationship.is_anonymous,relationship.voting,relationship.is_thanked,relationship.is_nothelp,relationship.my_answer"
+
+    func question(id: String) async throws -> Question {
+        if await isLoggedIn {
+            do {
+                return try await get(ZhihuURL.v4("/questions/\(id)",
+                    [("include", Self.questionInclude)]))
+            } catch let e as APIError where e.isRiskControl {
+                return try await guestQuestion(id: id)
+            }
+        }
+        return try await guestQuestion(id: id)
+    }
+
+    private func guestQuestion(id: String) async throws -> Question {
+        let url = ZhihuURL.make(ZhihuURL.appAPI, "/questions/\(id)",
+            [("include", "read_count,query_info,voteup_count,voting,can_vote")])
+        return try await get(url, extraHeaders: Self.appHeaders(for: url))
+    }
+
+    static let questionAnswersInclude =
+        "data[*].content,excerpt,endorsements,answer_type,paid_info,content_need_truncated,voteup_count,comment_count,favlists_count,author.name,author.avatar_url,author.headline,author.is_following,relationship.voting,relationship.is_author,relationship.is_favorited,created_time,updated_time,ip_info,segment_infos,link_card_info"
+
+    func questionAnswers(
+        id: String, offset: Int, sortBy: String
+    ) async throws -> ListResponse<Answer> {
+        if await isLoggedIn {
+            do {
+                return try await get(ZhihuURL.v4("/questions/\(id)/answers", [
+                    ("include", Self.questionAnswersInclude),
+                    ("limit", "20"), ("offset", String(offset)),
+                    ("sort_by", sortBy),
+                ]))
+            } catch let e as APIError where e.isRiskControl {
+                return try await guestQuestionAnswers(id: id, offset: offset,
+                                                      sortBy: sortBy)
+            }
+        }
+        return try await guestQuestionAnswers(id: id, offset: offset, sortBy: sortBy)
+    }
+
+    private func guestQuestionAnswers(
+        id: String, offset: Int, sortBy: String
+    ) async throws -> ListResponse<Answer> {
+        let url = ZhihuURL.make(ZhihuURL.appAPI, "/questions/\(id)/feeds", [
+            ("include", "big_card_summary,media_detail,reaction_instruction,is_author,is_thanked,voting,is_favorited,favlists_count,reaction,label_info,content_text_length,reactions"),
+            ("order", sortBy == "created" ? "updated" : "default"),
+            ("show_detail", "1"), ("limit", "10"),
+            ("offset", String(offset)),
+        ])
+        let data = try await getData(url, extraHeaders: [
+            "x-api-version": "3.0.89", "x-page-id": "172",
+        ])
+        return try Self.normalizeAppQuestionFeeds(data)
+    }
+
+    /// 游客问题 feeds 的条目结构与 web 不同：data[].target 是回答，
+    /// 顶层可能带 question。宽容归一化。
+    static func normalizeAppQuestionFeeds(_ data: Data) throws -> ListResponse<Answer> {
+        struct Item: Decodable {
+            var target: Answer?
+            var question: Question?
+        }
+        struct Resp: Decodable {
+            var data: [Item]?
+            var paging: Paging?
+            var question: Question?
+        }
+        let resp: Resp
+        do {
+            resp = try JSONDecoder().decode(Resp.self, from: data)
+        } catch {
+            throw APIError.decode(String(describing: error).prefix(120).description)
+        }
+        var out = ListResponse<Answer>()
+        out.paging = resp.paging
+        out.data = (resp.data ?? []).compactMap { item in
+            guard var a = item.target else { return nil }
+            if a.question == nil { a.question = item.question ?? resp.question }
+            return a
+        }
+        return out
+    }
+
+    static let answerInclude =
+        "content,editable_content,paid_info,can_comment,excerpt,thanks_count,voteup_count,comment_count,visited_count,reaction,ip_info,question.topics,author.is_following,reaction.relation.voting,segment_infos,endorsements,favlists_count,relationship.is_favorited"
+
+    func answer(id: String) async throws -> Answer {
+        do {
+            return try await get(ZhihuURL.v4("/answers/\(id)",
+                [("include", Self.answerInclude)]))
+        } catch let e as APIError where e.isRiskControl {
+            // 公开读回退：不带 cookie 再试
+            return try await get(ZhihuURL.v4("/answers/\(id)",
+                [("include", Self.answerInclude)]), auth: .guest)
+        }
+    }
+
+    func article(id: String) async throws -> Article {
+        let include =
+            "author.is_following,endorsements,favlists_count,relationship.is_favorited,reaction"
+        do {
+            return try await get(ZhihuURL.v4("/articles/\(id)",
+                [("include", include)]))
+        } catch let e as APIError where e.isRiskControl {
+            return try await get(ZhihuURL.v4("/articles/\(id)",
+                [("include", include)]), auth: .guest)
+        }
+    }
+
+    // MARK: 评论
+
+    enum CommentResource: String, Sendable {
+        case answers, articles, questions, pins
+    }
+
+    struct CommentPage: Sendable {
+        var comments: [Comment]
+        var nextOffset: String?
+        var isEnd: Bool
+        var total: Int
+    }
+
+    func rootComments(
+        resource: CommentResource, id: String, offset: String = ""
+    ) async throws -> CommentPage {
+        let url = ZhihuURL.v4("/comment_v5/\(resource.rawValue)/\(id)/root_comment", [
+            ("order_by", "score"), ("limit", "20"), ("offset", offset),
+        ])
+        do {
+            return try await commentPage(url: url)
+        } catch let e as APIError where e.isRiskControl {
+            return try await commentPage(url: url, auth: .guest)
+        }
+    }
+
+    func childComments(
+        commentID: String, offset: String = ""
+    ) async throws -> CommentPage {
+        let url = ZhihuURL.v4("/comment_v5/comment/\(commentID)/child_comment", [
+            ("order_by", "ts"), ("limit", "20"), ("offset", offset),
+        ])
+        do {
+            return try await commentPage(url: url)
+        } catch let e as APIError where e.isRiskControl {
+            return try await commentPage(url: url, auth: .guest)
+        }
+    }
+
+    private func commentPage(url: URL, auth: AuthMode = .accountIfAvailable) async throws -> CommentPage {
+        let resp: ListResponse<Comment> = try await get(url, auth: auth)
+        var nextOffset: String?
+        if let next = resp.paging?.next, !next.isEmpty,
+           let comps = URLComponents(string: next),
+           let v = comps.queryItems?.first(where: { $0.name == "offset" })?.value,
+           !v.isEmpty {
+            nextOffset = v
+        }
+        return CommentPage(
+            comments: resp.data,
+            nextOffset: nextOffset,
+            isEnd: resp.paging?.isEnd ?? (nextOffset == nil),
+            total: resp.paging?.totals ?? 0)
+    }
+
+    func likeComment(id: String, like: Bool) async throws {
+        try await mutate(ZhihuURL.v4("/comments/\(id)/like"),
+                         method: like ? "POST" : "DELETE")
+    }
+
+    // MARK: 搜索
+
+    func search(query: String, offset: Int) async throws -> ListResponse<SearchItem> {
+        let url = ZhihuURL.v4("/search_v3", [
+            ("t", "general"), ("q", query), ("correction", "1"),
+            ("offset", String(offset)), ("limit", "20"),
+            ("filter_fields", ""), ("lc_idx", "0"),
+            ("show_all_topics", "0"), ("search_source", "Normal"),
+        ])
+        do {
+            return try await get(url)
+        } catch let e as APIError where e.isRiskControl {
+            return try await get(url, auth: .guest)
+        }
+    }
+
+    // MARK: 用户 / 我的
+
+    static let memberInclude =
+        "url_token,answer_count,articles_count,question_count,pins_count,follower_count,following_count,headline,cover_url,description,voteup_count,thanked_count,favorited_count,is_following,mutual_followees_count"
+
+    func member(key: String) async throws -> Member {
+        let encoded = key.addingPercentEncoding(
+            withAllowedCharacters: .urlPathAllowed) ?? key
+        do {
+            return try await get(ZhihuURL.v4("/members/\(encoded)",
+                [("include", Self.memberInclude)]))
+        } catch let e as APIError where e.isRiskControl {
+            return try await get(ZhihuURL.v4("/members/\(encoded)",
+                [("include", Self.memberInclude)]), auth: .guest)
+        }
+    }
+
+    func memberAnswers(key: String, offset: Int) async throws -> ListResponse<Answer> {
+        let encoded = key.addingPercentEncoding(
+            withAllowedCharacters: .urlPathAllowed) ?? key
+        let include =
+            "data[*].is_normal,admin_closed_comment,reward_info,is_collapsed,annotation_action,annotation_detail,collapse_reason,collapsed_by,suggest_edit,comment_count,can_comment,content,editable_content,attachment,voteup_count,favlists_count,reshipment_settings,comment_permission,created_time,updated_time,review_info,excerpt,endorsements,paid_info,reaction_instruction,is_labeled,label_info,relationship.is_authorized,voting,is_author,is_thanked,is_nothelp,is_favorited,reaction,vessay_info;data[*].author.badge[?(type=best_answerer)].topics;data[*].author.kvip_info;data[*].author.vip_info;data[*].question.has_publishing_draft,relationship"
+        return try await get(ZhihuURL.v4("/members/\(encoded)/answers", [
+            ("include", include), ("limit", "20"),
+            ("offset", String(offset)), ("sort_by", "created"),
+        ]))
+    }
+
+    func memberArticles(key: String, offset: Int) async throws -> ListResponse<Article> {
+        let encoded = key.addingPercentEncoding(
+            withAllowedCharacters: .urlPathAllowed) ?? key
+        return try await get(ZhihuURL.v4("/members/\(encoded)/articles", [
+            ("include", "data[*].favlists_count,reaction,relationship.is_favorited"),
+            ("limit", "20"), ("offset", String(offset)),
+            ("sort_by", "created"),
+        ]))
+    }
+
+    func me() async throws -> Member {
+        let include =
+            "id,ad_type,email,account_status,is_bind_phone,available_message_types,default_notifications_count,follow_notifications_count,vote_thank_notifications_count,messages_count,is_org,avatar_url,name,url_token,draft_count,following_question_count,is_realname,is_force_renamed,renamed_fullname,is_destroy_waiting"
+        return try await get(ZhihuURL.v4("/me", [("include", include)]), auth: .accountRequired)
+    }
+
+    // MARK: 写操作（不重试、不走游客）
+
+    func voteAnswer(id: String, up: Bool) async throws {
+        try await mutate(ZhihuURL.v4("/answers/\(id)/voters"),
+                         jsonBody: ["type": up ? "up" : "neutral"])
+    }
+
+    func voteArticle(id: String, up: Bool) async throws {
+        try await mutate(ZhihuURL.v4("/articles/\(id)/voters"),
+                         jsonBody: ["type": up ? "up" : "neutral"])
+    }
+
+    func collectAnswer(id: String) async throws {
+        try await mutate(ZhihuURL.v4("/collections/contents/answer/\(id)"))
+    }
+
+    func collectArticle(id: String) async throws {
+        try await mutate(ZhihuURL.v4("/collections/contents/article/\(id)"))
+    }
+
+    func followMember(key: String, follow: Bool) async throws {
+        let encoded = key.addingPercentEncoding(
+            withAllowedCharacters: .urlPathAllowed) ?? key
+        try await mutate(ZhihuURL.v4("/members/\(encoded)/followers"),
+                         method: follow ? "POST" : "DELETE")
+    }
+
+    func followQuestion(id: String, follow: Bool) async throws {
+        try await mutate(ZhihuURL.v4("/questions/\(id)/followers"),
+                         method: follow ? "POST" : "DELETE")
+    }
+}
