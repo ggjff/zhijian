@@ -13,20 +13,18 @@ struct DetailActionBar: View {
     var body: some View {
         VStack(spacing: 0) {
             Divider()
-            HStack(spacing: 0) {
+            HStack(spacing: 24) {
             Button(action: onVote) {
                 CountLabel(text: Format.count(voteCount), systemImage: voted ? "arrowtriangle.up.fill" : "arrowtriangle.up")
-                    .frame(maxWidth: .infinity)
             }
             .foregroundStyle(voted ? Theme.accent : .primary)
             Button(action: onCollect) {
                 Label("收藏", systemImage: collected ? "star.fill" : "star")
-                    .frame(maxWidth: .infinity)
             }
             .foregroundStyle(collected ? Color.orange : .primary)
+            Spacer()
             Button(action: onComments) {
                 CountLabel(text: Format.count(commentCount), systemImage: "text.bubble")
-                    .frame(maxWidth: .infinity)
             }
             .foregroundStyle(.primary)
             }
@@ -84,6 +82,7 @@ struct AnswerDetailView: View {
     @State private var total: Int
     @State private var sequenceReady: Bool
     @State private var loadingMore = false
+    @State private var loadedQuestionTitle: String?
 
     init(answerID: String, questionTitle: String? = nil,
          context: AnswerContext? = nil) {
@@ -110,6 +109,17 @@ struct AnswerDetailView: View {
         _total = State(initialValue: context?.totalCount ?? 0)
     }
 
+    /// 顶部标题显示问题本身；未加载到问题时先用「回答」占位。
+    private var navTitle: String {
+        if let loadedQuestionTitle, !loadedQuestionTitle.isEmpty {
+            return loadedQuestionTitle
+        }
+        if let questionTitle, !questionTitle.isEmpty {
+            return questionTitle
+        }
+        return "回答"
+    }
+
     var body: some View {
         TabView(selection: $index) {
             ForEach(Array(ids.enumerated()), id: \.element) { i, id in
@@ -117,31 +127,36 @@ struct AnswerDetailView: View {
                     answerID: id,
                     questionTitle: questionTitle,
                     isNear: abs(i - index) <= 1,
-                    onLoaded: id == answerID ? { answer in
-                        if questionID == nil, let qid = answer.question?.id,
-                           !qid.isEmpty {
+                    onLoaded: { answer in
+                        if let title = answer.question?.title,
+                           !title.isEmpty {
+                            loadedQuestionTitle = title
+                        }
+                        if id == answerID, questionID == nil,
+                           let qid = answer.question?.id, !qid.isEmpty {
                             questionID = qid
                             Task { await prepareSequence() }
                         }
-                    } : nil)
+                    })
                     .tag(i)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .overlay(alignment: .topTrailing) {
+        .navigationTitle(navTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
             if ids.count > 1 {
-                Text(total > 0 ? "\(index + 1) / \(total)"
-                               : "第 \(index + 1) 个回答")
-                    .font(.caption)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .padding(.trailing, 12)
-                    .padding(.top, 8)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Text(total > 0 ? "\(index + 1) / \(total)"
+                                   : "第 \(index + 1) 个回答")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .fixedSize(horizontal: true, vertical: false)
+                }
             }
         }
-        .navigationTitle("回答")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .task { await prepareSequence() }
         .onChange(of: index) { _, newIndex in
             if newIndex >= ids.count - 3 {
@@ -364,8 +379,11 @@ struct ArticleDetailView: View {
                 LoadingView()
             }
         }
-        .navigationTitle("文章")
+        .navigationTitle(article?.title.flatMap {
+            $0.isEmpty ? nil : $0
+        } ?? "文章")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .task { await load() }
     }
 
@@ -437,6 +455,7 @@ struct PinDetailView: View {
         }
         .navigationTitle("想法")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
     }
 }
 
