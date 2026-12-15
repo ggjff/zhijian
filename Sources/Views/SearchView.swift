@@ -44,6 +44,7 @@ struct SearchView: View {
     /// 设置开关：显示搜索历史（默认开）。关时不显示、也不再记录。
     @AppStorage("showSearchHistory") private var showSearchHistory = true
     @State private var history: [String] = SearchHistory.load()
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         Group {
@@ -80,14 +81,16 @@ struct SearchView: View {
                     }
                 }
                 .listStyle(.plain)
+                .contentMargins(.top, 0, for: .scrollContent)
             }
+        }
+        // 自绘搜索栏：.searchable 与 List 顶部 inset 叠加会在搜索框下
+        // 留一大块空白占位，改 safeAreaInset 固定顶部消除。
+        .safeAreaInset(edge: .top, spacing: 0) {
+            searchBar
         }
         .navigationTitle("搜索")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "搜索知乎")
-        .onSubmit(of: .search) {
-            Task { await search(first: true) }
-        }
         .onChange(of: query) { _, newValue in
             // 清空输入（包括点搜索框的取消/清除）即清掉结果，回到初始状态。
             if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -97,7 +100,43 @@ struct SearchView: View {
         .onAppear {
             // 每次出现刷新历史（设置开关/清空可能在别处改过）。
             history = SearchHistory.load()
+            // 首次进来自动聚焦弹键盘；从详情返回时 query 非空不抢焦点。
+            if query.isEmpty {
+                searchFocused = true
+            }
         }
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField("搜索知乎", text: $query)
+                .focused($searchFocused)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .onSubmit {
+                    Task { await search(first: true) }
+                }
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                    searchFocused = true
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 36)
+        .background(
+            Color(uiColor: .tertiarySystemFill),
+            in: RoundedRectangle(cornerRadius: 10))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color(uiColor: .systemBackground))
     }
 
     private var historyList: some View {
@@ -131,6 +170,7 @@ struct SearchView: View {
             }
         }
         .listStyle(.plain)
+        .contentMargins(.top, 0, for: .scrollContent)
     }
 
     private func reset() {

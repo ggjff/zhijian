@@ -264,6 +264,8 @@ struct MeView: View {
     /// 设置开关：记录浏览历史（默认开）。
     @AppStorage(BrowseHistory.enabledKey)
     private var recordBrowseHistory = true
+    /// 设置开关：回答卡片视图（默认关）。
+    @AppStorage("answerCardView") private var answerCardView = false
     @State private var cacheSize: Int64?
     @State private var showClearCacheConfirm = false
     @State private var clearingCache = false
@@ -283,7 +285,7 @@ struct MeView: View {
                             startPoint: .center, endPoint: .bottom)
                             .frame(height: 190)
                         HStack(spacing: 12) {
-                            AvatarView(url: me.avatarURL, size: 56)
+                            AvatarView(url: me.avatarURL, size: 44)
                                 .overlay(
                                     Circle().stroke(.white, lineWidth: 2))
                             Button {
@@ -317,7 +319,7 @@ struct MeView: View {
                             .buttonStyle(.plain)
                             Spacer()
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 20)
                         .padding(.bottom, 14)
                     }
                     .listRowInsets(EdgeInsets())
@@ -375,6 +377,8 @@ struct MeView: View {
                     Text("浅色").tag("light")
                     Text("深色").tag("dark")
                 }
+                Toggle("回答卡片视图", isOn: $answerCardView)
+                    .tint(Theme.accent)
                 Toggle("记录浏览历史", isOn: $recordBrowseHistory)
                     .tint(Theme.accent)
                 Toggle("显示热榜", isOn: $showHotList)

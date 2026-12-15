@@ -1,12 +1,10 @@
 import SwiftUI
 
-/// 详情页正文底部操作行：赞同（或页码）/ 收藏 / 评论（随正文滚动，位于内容末尾）
+/// 详情页正文底部操作行：赞同 / 收藏 / 评论（随正文滚动，位于内容末尾）
 struct DetailActionBar: View {
     var voteCount: Int = 0
     var voted: Bool = false
-    /// 非空时在赞同的位置显示页码，不显示点赞（回答页）
-    var pageText: String? = nil
-    /// 回答页不显示点赞；只有一个回答没页码时该位置留空
+    /// 回答页不显示点赞，该位置留空
     var hideVote: Bool = false
     var collected: Bool
     var commentCount: Int
@@ -18,12 +16,7 @@ struct DetailActionBar: View {
         VStack(spacing: 0) {
             Divider()
             HStack(spacing: 24) {
-            if let pageText {
-                Text(pageText)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .fixedSize(horizontal: true, vertical: false)
-            } else if !hideVote {
+            if !hideVote {
                 Button(action: onVote) {
                     CountLabel(text: Format.count(voteCount), systemImage: voted ? "arrowtriangle.up.fill" : "arrowtriangle.up")
                 }
@@ -370,7 +363,7 @@ struct AnswerDetailView: View {
 /// 单个回答页（分页容器中的一页），状态独立。
 struct AnswerPageView: View {
     let answerID: String
-    /// 页码（如「2 / 548」），显示在正文底部原点赞的位置
+    /// 页码（如「2 / 548」），小字显示在 IP 属地右边
     var pageText: String? = nil
     /// 是否在当前页 ±1 范围内；范围外不发请求，避免一次拉太多
     var isNear: Bool = true
@@ -386,6 +379,8 @@ struct AnswerPageView: View {
     @State private var answer: Answer?
     @State private var error: String?
     @State private var collected = false
+    /// 设置开关：回答卡片视图（默认关，保持原样）。开时正文进圆角卡片。
+    @AppStorage("answerCardView") private var answerCardView = false
     @State private var lastScrollDistance: CGFloat = 0
     @State private var edgeTriggered = false
 
@@ -399,36 +394,74 @@ struct AnswerPageView: View {
         Group {
             if let answer {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        // 问题标题只在顶部标题栏显示，正文不再重复
-                        AuthorHeader(author: answer.author, time: answer.createdTime)
-                        RichTextView(html: answer.content) { url in
-                            LinkOpener(push: push).open(url)
+                    VStack(alignment: .leading, spacing: 12) {
+                        // 作者行+正文+底部操作区；卡片视图开时整块进圆角卡片，
+                        // 关时保持原样平铺。提示文字始终在卡片外。
+                        VStack(alignment: .leading, spacing: 16) {
+                            // 问题标题只在顶部标题栏显示，正文不再重复
+                            AuthorHeader(author: answer.author, time: answer.createdTime)
+                            RichTextView(html: answer.content) { url in
+                                LinkOpener(push: push).open(url)
+                            }
+                            // IP 属地行：页码小字紧跟在属地右边；
+                            // 无属地时页码单独占该行，保持布局稳定
+                            if (answer.ipInfo?.isEmpty == false)
+                                || pageText != nil {
+                                HStack(spacing: 8) {
+                                    if let ip = answer.ipInfo, !ip.isEmpty {
+                                        Text(ip)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    if let pageText {
+                                        Text(pageText)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .monospacedDigit()
+                                            .fixedSize(horizontal: true,
+                                                       vertical: false)
+                                    }
+                                }
+                            }
+                            // 回答页不显示点赞
+                            DetailActionBar(
+                                hideVote: true,
+                                collected: collected,
+                                commentCount: answer.commentCount,
+                                onCollect: { Task { await collect() } },
+                                onComments: {
+                                    push(.comments(resource: "answers",
+                                                   id: answerID,
+                                                   count: answer.commentCount))
+                                })
                         }
-                        if let ip = answer.ipInfo, !ip.isEmpty {
-                            Text(ip).font(.caption).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .background {
+                            if answerCardView {
+                                RoundedRectangle(cornerRadius: 16)
+                                    .fill(Theme.cardBackground)
+                                    .shadow(color: .black.opacity(0.06),
+                                            radius: 8, y: 2)
+                            }
                         }
-                        // 回答页不显示点赞，原点赞位置显示页码
-                        DetailActionBar(
-                            pageText: pageText,
-                            hideVote: true,
-                            collected: collected,
-                            commentCount: answer.commentCount,
-                            onCollect: { Task { await collect() } },
-                            onComments: {
-                                push(.comments(resource: "answers",
-                                               id: answerID,
-                                               count: answer.commentCount))
-                            })
+                        .overlay {
+                            if answerCardView {
+                                RoundedRectangle(cornerRadius: 16)
+                                    .strokeBorder(Color.primary.opacity(0.06))
+                            }
+                        }
                         if pageText != nil {
                             Text("继续上滑看下一个回答 · 顶部下拉看上一个")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.top, 8)
+                                .padding(.horizontal, answerCardView ? 0 : 16)
                         }
                     }
-                    .padding(16)
+                    .padding(.horizontal, answerCardView ? 12 : 0)
+                    .padding(.vertical, answerCardView ? 12 : 0)
                 }
                 .scrollBounceBehavior(.always)
                 .onScrollGeometryChange(for: ScrollEdge.self) { geometry in
