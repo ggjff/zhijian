@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "42",
+      "buildVersion": "43",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.42/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v0.1.42",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.43/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v0.1.43",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1198351,
-      "version": "0.1.42",
-      "versionDate": "2026-12-15T11:46:26Z",
+      "size": 1204859,
+      "version": "0.1.43",
+      "versionDate": "2026-12-15T12:30:37Z",
       "versions": [
+        {
+          "version": "0.1.43",
+          "buildVersion": "43",
+          "date": "2026-12-15T12:30:37Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.43/Zhijian.ipa",
+          "size": 1204859,
+          "localizedDescription": "- 设置新增回答卡片视图开关\n- 「我的」banner 头像缩小并右移，不再贴边裁切\n- 页码指示缩小并移到 IP 属地右边\n- 修复搜索页搜索框下方空白占位"
+        },
         {
           "version": "0.1.42",
           "buildVersion": "42",
