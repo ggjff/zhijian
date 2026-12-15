@@ -69,6 +69,7 @@ struct AnswerContext: Hashable {
 }
 
 enum Route: Hashable {
+    case search
     case answer(id: String, title: String?, context: AnswerContext?)
     case article(id: String)
     case question(id: String)

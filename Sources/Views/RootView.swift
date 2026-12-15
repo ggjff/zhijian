@@ -10,12 +10,9 @@ struct RootView: View {
             TabStack { HomeView() }
                 .tabItem { Label("首页", systemImage: "house") }
                 .tag(0)
-            TabStack { SearchView(isActive: selectedTab == 1) }
-                .tabItem { Label("搜索", systemImage: "magnifyingglass") }
-                .tag(1)
             TabStack { MeView() }
                 .tabItem { Label("我的", systemImage: "person") }
-                .tag(2)
+                .tag(1)
         }
         .sheet(isPresented: $session.showLogin) {
             LoginView()
@@ -74,6 +71,8 @@ struct RouteView: View {
 
     var body: some View {
         switch route {
+        case .search:
+            SearchView()
         case .answer(let id, let title, let context):
             AnswerDetailView(answerID: id, questionTitle: title, context: context)
         case .article(let id):

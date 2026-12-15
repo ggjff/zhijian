@@ -27,10 +27,9 @@ enum SearchHistory {
     }
 }
 
+/// 搜索页：从主页右上角推入。弹出回主页即销毁状态，下次进来是干净页面；
+/// 从结果 push 进详情时本页留在导航栈里，返回时结果保留。
 struct SearchView: View {
-    /// 是否为当前选中 Tab；切走时清空，避免回来看到上次结果。
-    var isActive: Bool = true
-
     @Environment(SessionStore.self) private var session
     @Environment(\.pushRoute) private var push
     @State private var query = ""
@@ -94,17 +93,8 @@ struct SearchView: View {
                 reset()
             }
         }
-        .onChange(of: isActive) { _, active in
-            // 切走 Tab 就重置，下次进来是干净的搜索页；
-            // 从结果 push 进详情不切 Tab，不受影响，返回时结果还在。
-            if !active {
-                reset()
-            } else {
-                // 回来时刷新历史（设置开关/清空可能在别处改过）。
-                history = SearchHistory.load()
-            }
-        }
         .onAppear {
+            // 每次出现刷新历史（设置开关/清空可能在别处改过）。
             history = SearchHistory.load()
         }
     }
@@ -171,7 +161,7 @@ struct SearchView: View {
         do {
             let page = try await session.api.search(
                 query: q, offset: first ? 0 : offset)
-            // 期间被清空/切 Tab/发起了新搜索，丢弃过期响应。
+            // 期间被清空/发起了新搜索，丢弃过期响应。
             guard generation == searchGeneration else { return }
             loading = false
             let objects = page.data.filter { $0.object != nil }

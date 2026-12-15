@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(SessionStore.self) private var session
+    @Environment(\.pushRoute) private var push
     /// 设置开关：显示热榜（默认开）。关时分段只剩推荐/关注。
     @AppStorage("showHotList") private var showHotList = true
     @State private var tab: APIClient.FeedTab = .recommend
@@ -39,6 +40,16 @@ struct HomeView: View {
         .background(Theme.pageBackground)
         .navigationTitle("知简")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    push(.search)
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                }
+                .accessibilityLabel("搜索")
+            }
+        }
         .task(id: tab) {
             await loadIfNeeded(tab)
         }
