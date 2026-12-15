@@ -79,3 +79,4 @@ if __name__ == "__main__":
     main()
 
 # retrigger: run 54 both matrix jobs cancelled while queued (no runner assigned)
+# retrigger: run 55 both matrix jobs cancelled while queued (no runner assigned)
