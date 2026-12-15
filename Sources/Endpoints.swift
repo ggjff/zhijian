@@ -529,6 +529,18 @@ extension APIClient {
 
     // MARK: 写操作（不重试、不走游客）
 
+    /// 不感兴趣（减少相似推荐）。接口形状抄参考实现，未真机验证。
+    func markUninterested(id: String, isArticle: Bool) async throws {
+        try await mutateForm(
+            ZhihuURL.v4("/zrec-feedback/uninterested"),
+            form: [("scene_code", "RECOMMEND"),
+                   ("content_type", isArticle ? "2" : "1"),
+                   ("content_token", id),
+                   ("uninterested_type", "less_similar"),
+                   ("feed_deliver_type", "Normal"),
+                   ("desktop", "true")])
+    }
+
     func voteAnswer(id: String, up: Bool) async throws {
         try await mutate(ZhihuURL.v4("/answers/\(id)/voters"),
                          jsonBody: ["type": up ? "up" : "neutral"])

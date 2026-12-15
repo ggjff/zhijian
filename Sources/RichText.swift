@@ -192,7 +192,9 @@ enum RichTextParser {
     private static func appendInlineBlocks(_ html: String, fontScale: Double,
                                            baseStyle: UIFont.TextStyle,
                                            into blocks: inout [RichBlock]) {
-        var rest = html
+        // 表情图 <img class="sticker" alt="[doge]"> 换回占位符文本，
+        // 由 EmojiText 行内渲染小图，不单独成块。
+        var rest = replaceStickerImages(html)
         while true {
             let imgRange = findTag(rest, name: "img")
             let anchor = findImageAnchor(rest)
@@ -229,6 +231,30 @@ enum RichTextParser {
             break
         }
         appendParagraph(rest, fontScale: fontScale, baseStyle: baseStyle, into: &blocks)
+    }
+
+/// 把表情 img 标签替换成 alt 占位符（如 [doge]）；普通图片不动。
+    private static func replaceStickerImages(_ html: String) -> String {
+        var result = ""
+        var rest = html
+        while let range = findTag(rest, name: "img") {
+            let tagText = String(rest[range])
+            let attrs = parseTag(String(tagText.dropFirst().dropLast())).attrs
+            let classes = (attrs["class"] ?? "").split(separator: " ")
+                .map(String.init)
+            let alt = attrs["alt"]?.trimmingCharacters(in: .whitespaces) ?? ""
+            let isSticker = classes.contains("sticker")
+                || classes.contains("emoji")
+                || classes.contains("emoticon")
+                || attrs["data-emoticon"] != nil
+                || (alt.hasPrefix("[") && alt.hasSuffix("]")
+                    && alt != "[图片]")
+            result += rest[..<range.lowerBound]
+            result += isSticker && !alt.isEmpty ? alt : tagText
+            rest = String(rest[range.upperBound...])
+        }
+        result += rest
+        return result
     }
 
     /// 找第一个指向图片的 <a>：链接文字为「查看图片」，或 href 是直链图片
@@ -580,8 +606,10 @@ struct RichTextView: View {
     private func blockView(_ block: RichBlock) -> some View {
         switch block {
         case .paragraph(let s):
-            Text(s).font(ReadingFont.body(scale: fontScale))
-                .lineSpacing(5 * fontScale)
+            EmojiText(attributed: s,
+                      font: ReadingFont.body(scale: fontScale),
+                      lineSpacing: 5 * fontScale,
+                      emojiSize: 20 * fontScale)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
         case .heading(let s, let level):
@@ -595,8 +623,11 @@ struct RichTextView: View {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(Theme.accent.opacity(0.5))
                     .frame(width: 3)
-                Text(s).font(ReadingFont.body(scale: fontScale))
-                    .foregroundStyle(.secondary).lineSpacing(5 * fontScale)
+                EmojiText(attributed: s,
+                          font: ReadingFont.body(scale: fontScale),
+                          lineSpacing: 5 * fontScale,
+                          emojiSize: 20 * fontScale)
+                    .foregroundStyle(.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
         case .listItem(let s, let ordered, let index):
@@ -605,8 +636,10 @@ struct RichTextView: View {
                     .font(ReadingFont.body(scale: fontScale))
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 18, alignment: .trailing)
-                Text(s).font(ReadingFont.body(scale: fontScale))
-                    .lineSpacing(5 * fontScale)
+                EmojiText(attributed: s,
+                          font: ReadingFont.body(scale: fontScale),
+                          lineSpacing: 5 * fontScale,
+                          emojiSize: 20 * fontScale)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .code(let s):

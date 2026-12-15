@@ -283,13 +283,17 @@ struct CommentContentView: View {
     private func blockView(_ block: RichBlock) -> some View {
         switch block {
         case .paragraph(let s), .heading(let s, _), .quote(let s):
-            Text(s).font(font).lineSpacing(lineSpacing * fontScale)
+            EmojiText(attributed: s, font: font,
+                      lineSpacing: lineSpacing * fontScale,
+                      emojiSize: (baseStyle == .body ? 20 : 18) * fontScale)
                 .frame(maxWidth: .infinity, alignment: .leading)
         case .listItem(let s, let ordered, let index):
             HStack(alignment: .top, spacing: 6) {
                 Text(ordered ? "\(index)." : "•")
                     .font(font).foregroundStyle(.secondary)
-                Text(s).font(font).lineSpacing(lineSpacing * fontScale)
+                EmojiText(attributed: s, font: font,
+                          lineSpacing: lineSpacing * fontScale,
+                          emojiSize: (baseStyle == .body ? 20 : 18) * fontScale)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .code(let s):

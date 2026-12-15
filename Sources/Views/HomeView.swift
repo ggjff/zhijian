@@ -78,6 +78,17 @@ struct HomeView: View {
             List {
                 ForEach(state.cards) { card in
                     FeedCardRow(card: card)
+                        .contextMenu {
+                            if card.kind == .answer
+                                || card.kind == .article {
+                                Button(role: .destructive) {
+                                    markUninterested(card)
+                                } label: {
+                                    Label("不感兴趣，减少相似内容",
+                                          systemImage: "eye.slash")
+                                }
+                            }
+                        }
                         .listRowInsets(EdgeInsets(top: 6, leading: 16,
                                                   bottom: 6, trailing: 16))
                         .listRowSeparator(.hidden)
@@ -97,6 +108,29 @@ struct HomeView: View {
             .scrollContentBackground(.hidden)
             .refreshable {
                 await refresh(tab)
+            }
+        }
+    }
+
+    private func markUninterested(_ card: FeedCard) {
+        let t = tab
+        withAnimation {
+            feeds[t]?.cards.removeAll { $0.id == card.id }
+        }
+        guard session.isLoggedIn else {
+            session.showToast("已减少此类推荐")
+            return
+        }
+        Task {
+            do {
+                let rawID = card.id.split(separator: "-", maxSplits: 1)
+                    .last.map(String.init) ?? card.id
+                try await session.api.markUninterested(
+                    id: rawID, isArticle: card.kind == .article)
+                session.showToast("已减少此类推荐")
+            } catch {
+                // 本地已移除，不回滚；反馈失败只提示
+                session.showToast("反馈失败，已本地隐藏")
             }
         }
     }

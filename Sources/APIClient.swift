@@ -445,6 +445,24 @@ actor APIClient {
             antiCrawlRetried: false, backoffAttempt: 0)
     }
 
+    /// 写操作（表单体，如不感兴趣反馈）。
+    @discardableResult
+    func mutateForm(
+        _ url: URL, method: String = "POST",
+        form: [(String, String)]
+    ) async throws -> Data {
+        var comps = URLComponents()
+        comps.queryItems = form.map { URLQueryItem(name: $0.0, value: $0.1) }
+        let body = comps.percentEncodedQuery?.data(using: .utf8)
+        return try await send(
+            url: url, method: method, body: body,
+            extraHeaders: ["Content-Type":
+                "application/x-www-form-urlencoded;charset=UTF-8"],
+            referer: nil,
+            auth: .accountRequired, verificationRetried: false,
+            antiCrawlRetried: false, backoffAttempt: 0)
+    }
+
     /// 写操作（JSON 对象体，可带布尔等非字符串字段，如新建收藏夹）。
     @discardableResult
     func mutate(
