@@ -230,7 +230,9 @@ struct FeedCardRow: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
-                .layoutPriority(-1)
+                // 类型标签已去掉，腾出的空间优先给作者名完整显示；
+                // 计数 fixedSize 不换行，超长名字才尾部截断兜底
+                .layoutPriority(1)
             }
             if let hot = card.hotValue, !hot.isEmpty {
                 Label(hot, systemImage: "flame")
