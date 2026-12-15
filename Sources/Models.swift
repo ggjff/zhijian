@@ -301,6 +301,115 @@ struct Article: Decodable, Sendable, Identifiable {
     }
 }
 
+/// 收藏夹（/people/{url_token}/collections）
+struct CollectionFolder: Decodable, Sendable, Identifiable, Hashable {
+    var id: String = ""
+    var title: String = ""
+    var descriptionText: String?
+    var isPublic: Bool = false
+    var isDefault: Bool = false
+    var itemCount: Int = 0
+    var answerCount: Int = 0
+    var followerCount: Int = 0
+    var updatedTime: Int = 0
+
+    enum CodingKeys: String, CodingKey {
+        case id, title
+        case descriptionText = "description"
+        case isPublic = "is_public"
+        case isDefault = "is_default"
+        case itemCount = "item_count"
+        case answerCount = "answer_count"
+        case followerCount = "follower_count"
+        case updatedTime = "updated_time"
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        title = c.string(.title) ?? ""
+        descriptionText = c.string(.descriptionText)
+        isPublic = c.flexBool(.isPublic) ?? false
+        isDefault = c.flexBool(.isDefault) ?? false
+        itemCount = c.flexInt(.itemCount) ?? 0
+        answerCount = c.flexInt(.answerCount) ?? 0
+        followerCount = c.flexInt(.followerCount) ?? 0
+        updatedTime = c.flexInt(.updatedTime) ?? 0
+    }
+    /// 条目数：item_count 为准，没有时用 answer_count 兜底
+    var count: Int { itemCount > 0 ? itemCount : answerCount }
+}
+
+/// 收藏夹条目内容（/collections/{id}/items 的 data[].content）
+struct CollectionContent: Decodable, Sendable {
+    var id: String = ""
+    var type: String = ""
+    var title: String?
+    var excerptTitle: String?
+    var excerpt: String?
+    var author: Author?
+    var question: Question?
+    var thumbnail: String?
+    var url: String?
+    var voteupCount: Int = 0
+    var likeCount: Int = 0
+    var commentCount: Int = 0
+    var answerCount: Int = 0
+    var createdTime: Int = 0
+    /// pin 正文：字符串 HTML 或 segment 数组，二选一
+    var contentText: String?
+    var pinSegments: [RawFeedTarget.PinSegment]?
+
+    enum CodingKeys: String, CodingKey {
+        case id, type, title, excerpt, author, question, thumbnail, url, content
+        case excerptTitle = "excerpt_title"
+        case voteupCount = "voteup_count"
+        case likeCount = "like_count"
+        case commentCount = "comment_count"
+        case answerCount = "answer_count"
+        case createdTime = "created_time"
+        case created
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        type = c.string(.type) ?? ""
+        title = c.string(.title)
+        excerptTitle = c.string(.excerptTitle)
+        excerpt = c.string(.excerpt)
+        author = try? c.decodeIfPresent(Author.self, forKey: .author)
+        question = try? c.decodeIfPresent(Question.self, forKey: .question)
+        thumbnail = c.string(.thumbnail)
+        url = c.string(.url)
+        voteupCount = c.flexInt(.voteupCount) ?? 0
+        likeCount = c.flexInt(.likeCount) ?? 0
+        commentCount = c.flexInt(.commentCount) ?? 0
+        answerCount = c.flexInt(.answerCount) ?? 0
+        createdTime = c.flexInt(.createdTime) ?? c.flexInt(.created) ?? 0
+        if let s = c.string(.content) {
+            contentText = s
+        } else {
+            pinSegments = try? c.decodeIfPresent(
+                [RawFeedTarget.PinSegment].self, forKey: .content)
+        }
+    }
+}
+
+struct CollectionItem: Decodable, Sendable, Identifiable {
+    var content: CollectionContent = CollectionContent()
+    var created: String?
+    var id: String { "\(content.type)-\(content.id)" }
+    enum CodingKeys: String, CodingKey { case content, created }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        content = (try? c.decodeIfPresent(
+            CollectionContent.self, forKey: .content)) ?? CollectionContent()
+        created = c.string(.created)
+    }
+}
+
 struct ListResponse<T: Decodable & Sendable>: Decodable, Sendable {
     var data: [T] = []
     var paging: Paging?

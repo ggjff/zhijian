@@ -73,6 +73,10 @@ struct RouteView: View {
         switch route {
         case .search:
             SearchView()
+        case .collections:
+            CollectionsView()
+        case .collection(let id, let title):
+            CollectionDetailView(collectionID: id, title: title)
         case .answer(let id, let title, let context):
             AnswerDetailView(answerID: id, questionTitle: title, context: context)
         case .article(let id):

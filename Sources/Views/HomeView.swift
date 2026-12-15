@@ -24,24 +24,30 @@ struct HomeView: View {
     private var state: FeedState { feeds[tab] ?? FeedState() }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("频道", selection: $tab) {
-                ForEach(visibleTabs, id: \.self) { t in
-                    Text(t.rawValue).tag(t)
-                }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(Theme.pageBackground)
-
-            feedList
-        }
+        feedList
         .background(Theme.pageBackground)
-        .navigationTitle("首页")
+        // 首页不显示标题文字，推荐/关注切换放左上角，与搜索同排
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarLeading) {
+                Picker("频道", selection: $tab) {
+                    ForEach(visibleTabs, id: \.self) { t in
+                        Text(t.rawValue).tag(t)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: CGFloat(visibleTabs.count) * 58)
+            }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    if session.requireLogin() {
+                        push(.collections)
+                    }
+                } label: {
+                    Image(systemName: "star")
+                }
+                .accessibilityLabel("我的收藏夹")
                 Button {
                     push(.search)
                 } label: {

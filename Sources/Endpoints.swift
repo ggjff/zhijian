@@ -475,6 +475,31 @@ extension APIClient {
         return try await get(ZhihuURL.v4("/me", [("include", include)]), auth: .accountRequired)
     }
 
+    // MARK: 收藏夹（私有接口，只走登录态）
+
+    static let collectionInclude =
+        "data[*].updated_time,answer_count,follower_count,creator,description,is_following,comment_count,created_time;data[*].creator.kvip_info;data[*].creator.vip_info"
+
+    func myCollections(
+        userKey: String, offset: Int
+    ) async throws -> ListResponse<CollectionFolder> {
+        let encoded = userKey.addingPercentEncoding(
+            withAllowedCharacters: .urlPathAllowed) ?? userKey
+        return try await get(ZhihuURL.v4(
+            "/people/\(encoded)/collections", [
+                ("limit", "20"), ("offset", String(offset)),
+                ("include", Self.collectionInclude),
+            ]), auth: .accountRequired)
+    }
+
+    func collectionItems(
+        id: String, offset: Int
+    ) async throws -> ListResponse<CollectionItem> {
+        try await get(ZhihuURL.v4("/collections/\(id)/items", [
+            ("limit", "20"), ("offset", String(offset)),
+        ]), auth: .accountRequired)
+    }
+
     // MARK: 写操作（不重试、不走游客）
 
     func voteAnswer(id: String, up: Bool) async throws {

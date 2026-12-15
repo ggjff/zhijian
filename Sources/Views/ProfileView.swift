@@ -277,6 +277,23 @@ struct MeView: View {
                     .buttonStyle(.plain)
                 }
                 Section {
+                    Button {
+                        push(.collections)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "star")
+                                .foregroundStyle(Color.orange)
+                            Text("我的收藏夹")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                Section {
                     Button(role: .destructive) {
                         Task { await session.logout() }
                     } label: {
