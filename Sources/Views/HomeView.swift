@@ -39,15 +39,7 @@ struct HomeView: View {
                 .pickerStyle(.segmented)
                 .frame(width: CGFloat(visibleTabs.count) * 58)
             }
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button {
-                    if session.requireLogin() {
-                        push(.collections)
-                    }
-                } label: {
-                    Image(systemName: "star")
-                }
-                .accessibilityLabel("我的收藏夹")
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     push(.search)
                 } label: {

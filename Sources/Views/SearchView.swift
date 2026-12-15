@@ -83,6 +83,7 @@ struct SearchView: View {
             }
         }
         .navigationTitle("搜索")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "搜索知乎")
         .onSubmit(of: .search) {
             Task { await search(first: true) }

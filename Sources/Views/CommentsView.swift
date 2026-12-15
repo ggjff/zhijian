@@ -89,6 +89,27 @@ struct CommentRow: View {
         _likeCount = State(initialValue: comment.likeCount)
     }
 
+    /// 楼中楼总数（接口计数与已拿到条数取大，避免计数不准）。
+    private var childTotal: Int {
+        max(comment.childCommentCount,
+            comment.childComments.count, children.count)
+    }
+
+    /// 当前展示的楼中楼：默认前 3 条（优先接口内嵌预览，不额外请求），
+    /// 展开后全部；内嵌为空时靠点按加载（见 toggleChildren）。
+    private var visibleChildren: [Comment] {
+        let all = childrenLoaded ? children : comment.childComments
+        return expanded ? all : Array(all.prefix(3))
+    }
+
+    /// 是否需要展开/收起按钮：超过 3 条才折叠；
+    /// 无内嵌预览时保留点按加载入口。
+    private var showsChildrenButton: Bool {
+        childTotal > 3
+            || (childTotal > 0 && comment.childComments.isEmpty
+                && !childrenLoaded)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
@@ -120,30 +141,32 @@ struct CommentRow: View {
                 } label: {
                     CountLabel(text: Format.count(likeCount), systemImage: liked ? "hand.thumbsup.fill" : "hand.thumbsup")
                 }
+                .buttonStyle(.borderless)
                 .foregroundStyle(liked ? Theme.accent : .secondary)
                 if let ip = comment.ipLabel, !ip.isEmpty {
                     Text(ip)
                 }
                 Spacer()
-                if comment.childCommentCount > 0 {
+                if showsChildrenButton {
                     Button(expanded ? "收起回复"
-                           : "查看 \(comment.childCommentCount) 条回复") {
+                           : (childTotal > 3
+                              ? "查看全部 \(childTotal) 条回复"
+                              : "查看 \(childTotal) 条回复")) {
                         Task { await toggleChildren() }
                     }
+                    .buttonStyle(.borderless)
                     .foregroundStyle(Theme.accent)
                 }
             }
             .font(.caption)
             .foregroundStyle(.secondary)
 
-            if expanded {
-                if childrenLoading {
-                    ProgressView().padding(.leading, 36)
-                }
-                ForEach(children) { child in
-                    ChildCommentRow(comment: child)
-                        .padding(.leading, 36)
-                }
+            ForEach(visibleChildren) { child in
+                ChildCommentRow(comment: child)
+                    .padding(.leading, 36)
+            }
+            if childrenLoading {
+                ProgressView().padding(.leading, 36)
             }
         }
         .padding(.vertical, 6)
@@ -177,6 +200,7 @@ struct CommentRow: View {
             children = page.comments
             childrenLoaded = true
         } catch {
+            expanded = false
             session.showToast("回复加载失败")
         }
     }

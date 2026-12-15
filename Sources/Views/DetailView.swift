@@ -104,6 +104,9 @@ struct AnswerDetailView: View {
     /// 边缘下滑按钮的纵向位置（0~1，可拖到屏幕边缘任意位置，记住位置）。
     @AppStorage("nextAnswerButtonY") private var nextButtonY = 0.75
     @State private var nextButtonDragY: CGFloat?
+    /// 左边缘右划返回的跟手位移与是否已接管本次手势。
+    @State private var swipeBackOffset: CGFloat = 0
+    @State private var swipeBackActive = false
 
     init(answerID: String, questionTitle: String? = nil,
          context: AnswerContext? = nil) {
@@ -188,15 +191,43 @@ struct AnswerDetailView: View {
             }
             }
         }
+        .background(Theme.pageBackground)
+        .offset(x: swipeBackOffset)
+        .shadow(color: .black.opacity(swipeBackOffset > 0 ? 0.18 : 0),
+                radius: 12, x: -4)
         .animation(.easeInOut(duration: 0.2), value: titleCollapsed)
-        // 左边缘向右滑返回（顶部栏不再放返回按钮）
+        // 左边缘向右滑返回（顶部栏不再放返回按钮）：页面跟手移动，
+        // 松手过阈值滑出屏幕再 dismiss，不够则弹回。
         .simultaneousGesture(
-            DragGesture(minimumDistance: 24)
+            DragGesture(minimumDistance: 12)
+                .onChanged { value in
+                    if !swipeBackActive {
+                        // 只接管左边缘起手的横向拖动，
+                        // 不影响纵向滚动与上下切换回答。
+                        guard value.startLocation.x < 28,
+                              value.translation.width > 0,
+                              abs(value.translation.width)
+                                  > abs(value.translation.height)
+                        else { return }
+                        swipeBackActive = true
+                    }
+                    swipeBackOffset = max(0, value.translation.width)
+                }
                 .onEnded { value in
-                    if value.startLocation.x < 28,
-                       value.translation.width > 70,
-                       abs(value.translation.height) < 60 {
-                        dismiss()
+                    guard swipeBackActive else { return }
+                    swipeBackActive = false
+                    if value.translation.width > 90
+                        || value.predictedEndTranslation.width > 220 {
+                        withAnimation(.easeOut(duration: 0.22)) {
+                            swipeBackOffset = UIScreen.main.bounds.width
+                        } completion: {
+                            dismiss()
+                        }
+                    } else {
+                        withAnimation(.spring(response: 0.32,
+                                              dampingFraction: 0.86)) {
+                            swipeBackOffset = 0
+                        }
                     }
                 })
         .toolbarVisibility(.hidden, for: .navigationBar)
