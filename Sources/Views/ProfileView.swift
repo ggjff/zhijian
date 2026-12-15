@@ -259,22 +259,28 @@ struct MeView: View {
     @AppStorage("showHotList") private var showHotList = true
     /// 缓存上限（MB，0 不限制），超过自动清理。
     @AppStorage(CacheManager.limitKey) private var cacheLimitMB = 500
-    /// 外观：system 跟随系统 / light 浅色 / dark 深色。
-    @AppStorage("appearance") private var appearance = "system"
+    /// 设置开关：「我的」页 banner 图（默认开）。关时只显示头像+名称行。
+    @AppStorage("showMeBanner") private var showMeBanner = true
     /// 设置开关：记录浏览历史（默认开）。
     @AppStorage(BrowseHistory.enabledKey)
     private var recordBrowseHistory = true
-    /// 设置：正文字号系数（小 0.9 / 标准 1.0 / 大 1.12 / 特大 1.25）。
-    @AppStorage(ReadingFont.scaleKey) private var fontScale = 1.0
     @State private var cacheSize: Int64?
     @State private var showClearCacheConfirm = false
     @State private var clearingCache = false
     @State private var showLogoutConfirm = false
+    /// 设置：默认收藏夹（收藏时先入此夹），空为未设置。
+    @AppStorage(DefaultCollection.idKey)
+    private var defaultCollectionID = ""
+    @AppStorage(DefaultCollection.nameKey)
+    private var defaultCollectionName = ""
+    @State private var collectionFolders: [CollectionFolder] = []
+    @State private var loadingCollections = false
 
     var body: some View {
         List {
             if let me = session.me, session.isLoggedIn {
                 Section {
+                    if showMeBanner {
                     // 官方 App「我的」页同款 banner 图（账号 cover_url），
                     // 头像和名称叠在 banner 左下角；名称后加三角符号，
                     // 点名称进个人页。
@@ -324,6 +330,40 @@ struct MeView: View {
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
+                    } else {
+                        // banner 关：简单头像+名称行，点进个人页入口保留
+                        Button {
+                            let key = me.profileKey
+                            if !key.isEmpty {
+                                push(.member(key: key))
+                            }
+                        } label: {
+                            HStack(spacing: 12) {
+                                AvatarView(url: me.avatarURL, size: 44)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 4) {
+                                        Text(me.name)
+                                            .font(.headline)
+                                            .foregroundStyle(.primary)
+                                        Image(systemName:
+                                                "arrowtriangle.right.fill")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    if let headline = me.headline,
+                                       !headline.isEmpty {
+                                        Text(headline)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 Section {
                     notificationRow
@@ -372,20 +412,39 @@ struct MeView: View {
                 }
             }
             Section("设置") {
-                Picker("外观", selection: $appearance) {
-                    Text("跟随系统").tag("system")
-                    Text("浅色").tag("light")
-                    Text("深色").tag("dark")
+                NavigationLink {
+                    AppearanceSettingsView()
+                } label: {
+                    Text("外观")
                 }
-                Picker("正文字号", selection: $fontScale) {
-                    Text("小").tag(0.9)
-                    Text("标准").tag(1.0)
-                    Text("大").tag(1.12)
-                    Text("特大").tag(1.25)
+                if session.isLoggedIn {
+                    Picker("默认收藏夹",
+                           selection: $defaultCollectionID) {
+                        Text("未设置（用第一个）").tag("")
+                        if !defaultCollectionID.isEmpty,
+                           !collectionFolders.contains(
+                               where: { $0.id == defaultCollectionID }) {
+                            Text(defaultCollectionName.isEmpty
+                                 ? "默认收藏夹"
+                                 : defaultCollectionName)
+                                .tag(defaultCollectionID)
+                        }
+                        ForEach(collectionFolders) { folder in
+                            Text(folder.title).tag(folder.id)
+                        }
+                    }
+                    .onChange(of: defaultCollectionID) { _, newID in
+                        defaultCollectionName = collectionFolders
+                            .first { $0.id == newID }?.title ?? ""
+                    }
+                } else {
+                    HStack {
+                        Text("默认收藏夹")
+                        Spacer()
+                        Text("请先登录")
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                Text("知简正文字号预览，回答与评论按此大小显示。")
-                    .font(ReadingFont.body(scale: fontScale))
-                    .foregroundStyle(.secondary)
                 Toggle("记录浏览历史", isOn: $recordBrowseHistory)
                     .tint(Theme.accent)
                 Toggle("显示热榜", isOn: $showHotList)
@@ -452,6 +511,9 @@ struct MeView: View {
         }
         .task(id: session.state) {
             await session.refreshMe()
+        }
+        .task(id: session.isLoggedIn) {
+            await loadCollectionFolders()
         }
         .confirmationDialog("清除缓存？", isPresented: $showClearCacheConfirm,
                             titleVisibility: .visible) {
@@ -521,6 +583,27 @@ struct MeView: View {
         .buttonStyle(.plain)
     }
 
+    /// 加载收藏夹列表供「默认收藏夹」选择（只拉第一页 20 个）。
+    private func loadCollectionFolders() async {
+        guard session.isLoggedIn, !loadingCollections else { return }
+        loadingCollections = true
+        defer { loadingCollections = false }
+        await session.ready()
+        if session.me == nil { await session.refreshMe() }
+        guard let key = session.me?.profileKey, !key.isEmpty else {
+            return
+        }
+        if let page = try? await session.api.myCollections(
+            userKey: key, offset: 0) {
+            collectionFolders = page.data.filter { !$0.id.isEmpty }
+            // 已选夹改过名时同步显示名
+            if let current = collectionFolders.first(
+                where: { $0.id == defaultCollectionID }) {
+                defaultCollectionName = current.title
+            }
+        }
+    }
+
     /// banner 图：有 cover_url 显示图片，没有用知乎蓝渐变兜底。
     @ViewBuilder
     private func banner(_ me: Member) -> some View {
@@ -559,6 +642,47 @@ struct MeView: View {
         }.value
         clearingCache = false
         session.showToast("已清除缓存（释放 \(CacheManager.format(freed))）")
+    }
+}
+
+/// 外观设置：主题、正文字号、「我的」banner 图开关。
+struct AppearanceSettingsView: View {
+    /// 外观：system 跟随系统 / light 浅色 / dark 深色。
+    @AppStorage("appearance") private var appearance = "system"
+    /// 正文字号系数（小 0.9 / 标准 1.0 / 大 1.12 / 特大 1.25）。
+    @AppStorage(ReadingFont.scaleKey) private var fontScale = 1.0
+    /// 「我的」页 banner 图开关（默认开）。
+    @AppStorage("showMeBanner") private var showMeBanner = true
+
+    var body: some View {
+        List {
+            Section {
+                Picker("主题", selection: $appearance) {
+                    Text("跟随系统").tag("system")
+                    Text("浅色").tag("light")
+                    Text("深色").tag("dark")
+                }
+            }
+            Section {
+                Picker("正文字号", selection: $fontScale) {
+                    Text("小").tag(0.9)
+                    Text("标准").tag(1.0)
+                    Text("大").tag(1.12)
+                    Text("特大").tag(1.25)
+                }
+                Text("知简正文字号预览，回答与评论按此大小显示。")
+                    .font(ReadingFont.body(scale: fontScale))
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("「我的」banner 图", isOn: $showMeBanner)
+                    .tint(Theme.accent)
+            } footer: {
+                Text("关掉后「我的」页顶部只显示头像和名称，不显示 banner 图。")
+            }
+        }
+        .navigationTitle("外观")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

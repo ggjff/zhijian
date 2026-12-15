@@ -423,3 +423,133 @@ struct CollectionFormView: View {
         }
     }
 }
+
+/// 收藏时选择收藏夹：列出全部收藏夹，已包含当前内容的打勾，
+/// 点一行切换收藏/移出，可多选，完成后点「完成」关闭。
+struct CollectionPickerView: View {
+    let contentType: String
+    let contentID: String
+    /// 收藏状态变化回调：任一收藏夹包含即为已收藏
+    var onChange: (Bool) -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var folders: [CollectionFolder] = []
+    @State private var loading = true
+    @State private var error: String?
+    @State private var busyIDs: Set<String> = []
+    @State private var showCreate = false
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if loading {
+                    LoadingView(text: "加载收藏夹…")
+                } else if let error {
+                    ErrorView(message: error) {
+                        Task { await load() }
+                    }
+                } else if folders.isEmpty {
+                    EmptyStateView(text: "还没有收藏夹，点右上角新建")
+                } else {
+                    List {
+                        ForEach(folders) { folder in
+                            Button {
+                                Task { await toggle(folder) }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading,
+                                           spacing: 2) {
+                                        Text(folder.title)
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                        Text("\(folder.count) 条内容")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if busyIDs.contains(folder.id) {
+                                        ProgressView()
+                                    } else if folder.isFavorited {
+                                        Image(systemName: "checkmark")
+                                            .font(.body.weight(.semibold))
+                                            .foregroundStyle(Theme.accent)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(busyIDs.contains(folder.id))
+                        }
+                    }
+                    .listStyle(.plain)
+                }
+            }
+            .navigationTitle("选择收藏夹")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        showCreate = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("新建收藏夹")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+            .sheet(isPresented: $showCreate) {
+                CollectionFormView(folder: nil) {
+                    Task { await load() }
+                }
+            }
+            .task { await load() }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func load() async {
+        loading = true
+        error = nil
+        do {
+            folders = try await session.api.collectionStatus(
+                contentType: contentType, contentID: contentID)
+            onChange(folders.contains { $0.isFavorited })
+        } catch {
+            self.error = (error as? APIError)?.errorDescription
+                ?? error.localizedDescription
+        }
+        loading = false
+    }
+
+    private func toggle(_ folder: CollectionFolder) async {
+        guard session.requireLogin() else { return }
+        guard !busyIDs.contains(folder.id) else { return }
+        busyIDs.insert(folder.id)
+        defer { busyIDs.remove(folder.id) }
+        do {
+            if folder.isFavorited {
+                try await session.api.removeFromCollection(
+                    collectionID: folder.id, contentID: contentID,
+                    contentType: contentType)
+                session.showToast("已从「\(folder.title)」移出")
+            } else {
+                try await session.api.addToCollection(
+                    collectionID: folder.id, contentID: contentID,
+                    contentType: contentType)
+                session.showToast("已收藏到「\(folder.title)」")
+            }
+            if let index = folders.firstIndex(
+                where: { $0.id == folder.id }) {
+                folders[index].isFavorited.toggle()
+                folders[index].itemCount +=
+                    folders[index].isFavorited ? 1 : -1
+            }
+            onChange(folders.contains { $0.isFavorited })
+        } catch {
+            session.showToast(
+                folder.isFavorited ? "移出失败" : "收藏失败")
+        }
+    }
+}

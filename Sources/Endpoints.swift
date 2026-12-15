@@ -2,6 +2,12 @@ import Foundation
 
 /// 端点层：include 串与路径抄自 huamurui/zhihu-minus-minus（GPL-3.0）。
 /// 公开读接口在登录态被风控时回退游客接口；写操作/私有接口绝不走游客。
+/// 设置里的默认收藏夹（收藏时先入此夹，浮窗可改选）。
+enum DefaultCollection {
+    static let idKey = "defaultCollectionID"
+    static let nameKey = "defaultCollectionName"
+}
+
 extension APIClient {
 
     // MARK: 信息流
@@ -568,6 +574,68 @@ extension APIClient {
     func deleteCollection(id: String) async throws {
         try await mutate(ZhihuURL.v4("/collections/\(id)"),
                          method: "DELETE")
+    }
+
+    /// 收藏到指定收藏夹（contentType: answer/article）。
+    /// POST /collections/{id}/contents?content_id=&content_type=
+    func addToCollection(
+        collectionID: String, contentID: String, contentType: String
+    ) async throws {
+        try await mutate(ZhihuURL.v4(
+            "/collections/\(collectionID)/contents", [
+                ("content_id", contentID),
+                ("content_type", contentType),
+            ]))
+    }
+
+    /// 收藏到默认收藏夹，返回实际入的夹（供浮窗显示夹名）。
+    /// 已设默认夹：直接加入；加入失败（夹已删等）或未设：
+    /// 拉收藏状态列表，入默认夹（is_default）或第一个，并记为默认。
+    /// 状态列表为空时回退快速收藏，夹名显示「默认收藏夹」。
+    func collectToDefault(
+        contentType: String, contentID: String
+    ) async throws -> CollectionFolder {
+        let defaults = UserDefaults.standard
+        let savedID = defaults.string(forKey: DefaultCollection.idKey) ?? ""
+        if !savedID.isEmpty {
+            do {
+                try await addToCollection(
+                    collectionID: savedID, contentID: contentID,
+                    contentType: contentType)
+                var folder = CollectionFolder()
+                folder.id = savedID
+                folder.title = defaults.string(
+                    forKey: DefaultCollection.nameKey) ?? ""
+                if folder.title.isEmpty { folder.title = "默认收藏夹" }
+                return folder
+            } catch {
+                // 默认夹可能已被删除，清掉后走下面的兜底
+                defaults.removeObject(forKey: DefaultCollection.idKey)
+                defaults.removeObject(forKey: DefaultCollection.nameKey)
+            }
+        }
+        let folders = try await collectionStatus(
+            contentType: contentType, contentID: contentID)
+            .filter { !$0.id.isEmpty }
+        guard let target = folders.first(where: { $0.isDefault })
+            ?? folders.first else {
+            if contentType == "article" {
+                try await collectArticle(id: contentID)
+            } else {
+                try await collectAnswer(id: contentID)
+            }
+            var folder = CollectionFolder()
+            folder.title = "默认收藏夹"
+            return folder
+        }
+        if !target.isFavorited {
+            try await addToCollection(
+                collectionID: target.id, contentID: contentID,
+                contentType: contentType)
+        }
+        defaults.set(target.id, forKey: DefaultCollection.idKey)
+        defaults.set(target.title, forKey: DefaultCollection.nameKey)
+        return target
     }
 
     /// 从收藏夹移出一条内容（contentType: answer/article/pin/question）。
