@@ -1,12 +1,16 @@
 import SwiftUI
 
-/// 详情页正文底部操作行：赞同 / 收藏 / 评论（随正文滚动，位于内容末尾）
+/// 详情页正文底部操作行：赞同（或页码）/ 收藏 / 评论（随正文滚动，位于内容末尾）
 struct DetailActionBar: View {
-    var voteCount: Int
-    var voted: Bool
+    var voteCount: Int = 0
+    var voted: Bool = false
+    /// 非空时在赞同的位置显示页码，不显示点赞（回答页）
+    var pageText: String? = nil
+    /// 回答页不显示点赞；只有一个回答没页码时该位置留空
+    var hideVote: Bool = false
     var collected: Bool
     var commentCount: Int
-    var onVote: () -> Void
+    var onVote: () -> Void = {}
     var onCollect: () -> Void
     var onComments: () -> Void
 
@@ -14,10 +18,17 @@ struct DetailActionBar: View {
         VStack(spacing: 0) {
             Divider()
             HStack(spacing: 24) {
-            Button(action: onVote) {
-                CountLabel(text: Format.count(voteCount), systemImage: voted ? "arrowtriangle.up.fill" : "arrowtriangle.up")
+            if let pageText {
+                Text(pageText)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .fixedSize(horizontal: true, vertical: false)
+            } else if !hideVote {
+                Button(action: onVote) {
+                    CountLabel(text: Format.count(voteCount), systemImage: voted ? "arrowtriangle.up.fill" : "arrowtriangle.up")
+                }
+                .foregroundStyle(voted ? Theme.accent : .primary)
             }
-            .foregroundStyle(voted ? Theme.accent : .primary)
             Button(action: onCollect) {
                 Label("收藏", systemImage: collected ? "star.fill" : "star")
             }
@@ -124,10 +135,15 @@ struct AnswerDetailView: View {
     }
 
     var body: some View {
+        GeometryReader { geo in
         TabView(selection: $index) {
             ForEach(Array(ids.enumerated()), id: \.element) { i, id in
                 AnswerPageView(
                     answerID: id,
+                    pageText: ids.count > 1
+                        ? (total > 0 ? "\(i + 1) / \(total)"
+                                     : "第 \(i + 1) 个回答")
+                        : nil,
                     isNear: abs(i - index) <= 1,
                     isCurrent: i == index,
                     onScrollDistance: { distance in
@@ -150,40 +166,29 @@ struct AnswerDetailView: View {
         .tabViewStyle(.page(indexDisplayMode: .never))
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            // 标题只在顶部标题栏显示，正文不再重复；
-            // 刚进入完整显示，上滑后折叠为最多两行。点标题进问题页。
-            Button {
-                if let questionID, !questionID.isEmpty {
-                    push(.question(id: questionID))
-                }
-            } label: {
-                Text(navTitle)
-                    .font(titleCollapsed
-                          ? .subheadline.weight(.semibold)
-                          : .title3.bold())
-                    .lineLimit(titleCollapsed ? 2 : nil)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, titleCollapsed ? 8 : 10)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .background(.bar)
-            .overlay(alignment: .bottom) { Divider() }
-        }
         .animation(.easeInOut(duration: 0.2), value: titleCollapsed)
         .toolbar {
-            if ids.count > 1 {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Text(total > 0 ? "\(index + 1) / \(total)"
-                                   : "第 \(index + 1) 个回答")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                        .fixedSize(horizontal: true, vertical: false)
+            // 问题标题第一行与返回按钮同排，正文不再重复；
+            // 刚进入完整显示，上滑后折叠为最多两行。点标题进问题页。
+            // 页码已移到正文底部原点赞的位置，右上角不再放页码。
+            ToolbarItem(placement: .principal) {
+                Button {
+                    if let questionID, !questionID.isEmpty {
+                        push(.question(id: questionID))
+                    }
+                } label: {
+                    Text(navTitle)
+                        .font(titleCollapsed || navTitle.count > 36
+                              ? .subheadline.weight(.semibold)
+                              : .headline.weight(.bold))
+                        .lineLimit(titleCollapsed ? 2 : nil)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: max(160, geo.size.width - 104),
+                               alignment: .leading)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
         }
         .toolbarVisibility(.hidden, for: .tabBar)
@@ -192,6 +197,7 @@ struct AnswerDetailView: View {
             if newIndex >= ids.count - 3 {
                 Task { await loadMore() }
             }
+        }
         }
     }
 
@@ -276,6 +282,8 @@ struct AnswerDetailView: View {
 /// 单个回答页（分页容器中的一页），状态独立。
 struct AnswerPageView: View {
     let answerID: String
+    /// 页码（如「2 / 548」），显示在正文底部原点赞的位置
+    var pageText: String? = nil
     /// 是否在当前页 ±1 范围内；范围外不发请求，避免一次拉太多
     var isNear: Bool = true
     /// 是否为当前页；只有当前页的滚动位置驱动标题栏折叠
@@ -286,9 +294,7 @@ struct AnswerPageView: View {
     @Environment(\.pushRoute) private var push
     @State private var answer: Answer?
     @State private var error: String?
-    @State private var voted = false
     @State private var collected = false
-    @State private var voteCount = 0
     @State private var lastScrollDistance: CGFloat = 0
 
     var body: some View {
@@ -304,11 +310,12 @@ struct AnswerPageView: View {
                         if let ip = answer.ipInfo, !ip.isEmpty {
                             Text(ip).font(.caption).foregroundStyle(.secondary)
                         }
+                        // 回答页不显示点赞，原点赞位置显示页码
                         DetailActionBar(
-                            voteCount: voteCount, voted: voted,
+                            pageText: pageText,
+                            hideVote: true,
                             collected: collected,
                             commentCount: answer.commentCount,
-                            onVote: { Task { await toggleVote() } },
                             onCollect: { Task { await collect() } },
                             onComments: {
                                 push(.comments(resource: "answers",
@@ -349,27 +356,11 @@ struct AnswerPageView: View {
         do {
             let a = try await session.api.answer(id: answerID)
             answer = a
-            voted = (a.relationship?.voting ?? 0) > 0
             collected = a.relationship?.isFavorited ?? false
-            voteCount = a.voteupCount
             onLoaded?(a)
         } catch {
             self.error = (error as? APIError)?.errorDescription
                 ?? error.localizedDescription
-        }
-    }
-
-    private func toggleVote() async {
-        guard session.requireLogin() else { return }
-        let target = !voted
-        voted = target
-        voteCount += target ? 1 : -1
-        do {
-            try await session.api.voteAnswer(id: answerID, up: target)
-        } catch {
-            voted = !target
-            voteCount += target ? -1 : 1
-            session.showToast("操作失败")
         }
     }
 

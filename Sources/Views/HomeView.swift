@@ -38,7 +38,7 @@ struct HomeView: View {
             feedList
         }
         .background(Theme.pageBackground)
-        .navigationTitle("知简")
+        .navigationTitle("首页")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
