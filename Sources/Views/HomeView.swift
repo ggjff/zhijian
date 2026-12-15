@@ -5,6 +5,8 @@ struct HomeView: View {
     @Environment(\.pushRoute) private var push
     /// 设置开关：显示热榜（默认开）。关时分段只剩推荐/关注。
     @AppStorage("showHotList") private var showHotList = true
+    @AppStorage(FeedFilterKeys.longPressUninterested)
+    private var longPressUninterested = true
     @State private var tab: APIClient.FeedTab = .recommend
     @State private var feeds: [APIClient.FeedTab: FeedState] = [:]
 
@@ -79,7 +81,8 @@ struct HomeView: View {
                 ForEach(state.cards) { card in
                     FeedCardRow(card: card)
                         .contextMenu {
-                            if card.kind == .answer
+                            if longPressUninterested,
+                               card.kind == .answer
                                 || card.kind == .article {
                                 Button(role: .destructive) {
                                     markUninterested(card)

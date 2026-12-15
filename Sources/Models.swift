@@ -97,6 +97,8 @@ struct Author: Decodable, Sendable, Hashable {
     var urlToken: String?
     var isFollowing: Bool = false
     var isOrg: Bool = false
+    /// 广告主（过滤与推荐用）
+    var isAdvertiser: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case id, name, headline
@@ -104,6 +106,7 @@ struct Author: Decodable, Sendable, Hashable {
         case urlToken = "url_token"
         case isFollowing = "is_following"
         case isOrg = "is_org"
+        case isAdvertiser = "is_advertiser"
     }
     init() {}
     init(id: String, name: String, avatarURL: String?, headline: String?,
@@ -124,6 +127,7 @@ struct Author: Decodable, Sendable, Hashable {
         urlToken = c.string(.urlToken)
         isFollowing = c.flexBool(.isFollowing) ?? false
         isOrg = c.flexBool(.isOrg) ?? false
+        isAdvertiser = c.flexBool(.isAdvertiser) ?? false
     }
     /// 跳转主页用的标识：优先 url_token，没有就用 id。
     var profileKey: String? {
@@ -480,10 +484,22 @@ struct RawFeedItem: Decodable, Sendable {
     var actors: [Author]?
     var actionText: String?
     var brief: String?
+    /// promotion_extra.is_card == true：广告平台推广卡标记。
+    /// 实测为 JSON 字符串，也可能是对象，只保留明确的 is_card。
+    var promotionExtraIsCard: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case type, target, actors, brief
         case actionText = "action_text"
+        case promotionExtra = "promotion_extra"
+    }
+    private struct PromotionExtra: Decodable {
+        var isCard: Bool = false
+        enum CodingKeys: String, CodingKey { case isCard = "is_card" }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            isCard = c.flexBool(.isCard) ?? false
+        }
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -492,6 +508,15 @@ struct RawFeedItem: Decodable, Sendable {
         actors = try? c.decodeIfPresent([Author].self, forKey: .actors)
         actionText = c.string(.actionText)
         brief = c.string(.brief)
+        if let obj = try? c.decodeIfPresent(PromotionExtra.self,
+                                             forKey: .promotionExtra) {
+            promotionExtraIsCard = obj?.isCard ?? false
+        } else if let str = c.string(.promotionExtra),
+                  let data = str.data(using: .utf8),
+                  let obj = try? JSONDecoder().decode(PromotionExtra.self,
+                                                       from: data) {
+            promotionExtraIsCard = obj.isCard
+        }
     }
 }
 
@@ -524,6 +549,15 @@ struct RawFeedTarget: Decodable, Sendable {
     // pin 内容可能是字符串也可能是 segment 数组
     var pinSegments: [PinSegment]?
     var paidInfo: PaidInfo?
+    /// 回答类型 NORMAL / PAID（盐选信号）
+    var answerType: String?
+    /// 推广/利益声明标记
+    var isLabeled: Bool = false
+    /// 关注者赞同信号（过滤豁免）
+    var upvotedByFollowee: Bool = false
+    /// 质量判定用原始计数，接口没返回为 nil（与卡片上的 0 区分）
+    var rawAnswerCount: Int?
+    var rawFollowerCount: Int?
 
     struct TextArea: Decodable, Sendable {
         var text: String?
@@ -572,6 +606,17 @@ struct RawFeedTarget: Decodable, Sendable {
         case metricsArea = "metrics_area"
         case link
         case paidInfo = "paid_info"
+        case answerType = "answer_type"
+        case isLabeled = "is_labeled"
+        case relationship
+    }
+    private struct FilterRelationship: Decodable {
+        var upvotedFolloweeIDs: [FlexID]?
+        var upvotedFollowees: [FlexID]?
+        enum CodingKeys: String, CodingKey {
+            case upvotedFolloweeIDs = "upvoted_followee_ids"
+            case upvotedFollowees = "upvoted_followees"
+        }
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -599,6 +644,15 @@ struct RawFeedTarget: Decodable, Sendable {
         metricsArea = try? c.decodeIfPresent(TextArea.self, forKey: .metricsArea)
         link = try? c.decodeIfPresent(LinkArea.self, forKey: .link)
         paidInfo = try? c.decodeIfPresent(PaidInfo.self, forKey: .paidInfo)
+        answerType = c.string(.answerType)
+        isLabeled = c.flexBool(.isLabeled) ?? false
+        rawAnswerCount = c.flexInt(.answerCount)
+        rawFollowerCount = c.flexInt(.followerCount)
+        if let rel = try? c.decodeIfPresent(FilterRelationship.self,
+                                             forKey: .relationship) {
+            upvotedByFollowee = !(rel?.upvotedFolloweeIDs?.isEmpty ?? true)
+                || !(rel?.upvotedFollowees?.isEmpty ?? true)
+        }
         if let s = c.string(.content) {
             contentText = s
         } else {

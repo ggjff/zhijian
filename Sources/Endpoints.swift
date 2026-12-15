@@ -24,7 +24,8 @@ extension APIClient {
         var isEnd: Bool
     }
 
-    private func feedPage(from data: Data, rankOffset: Int) throws -> FeedPage {
+    private func feedPage(from data: Data, rankOffset: Int,
+                          tab: FeedTab) throws -> FeedPage {
         let resp: ListResponse<RawFeedItem>
         do {
             resp = try JSONDecoder().decode(ListResponse<RawFeedItem>.self, from: data)
@@ -33,7 +34,8 @@ extension APIClient {
         }
         var cards: [FeedCard] = []
         for (i, item) in resp.data.enumerated() {
-            if let card = Self.normalize(item, rank: rankOffset + i + 1) {
+            if let card = Self.normalize(item, rank: rankOffset + i + 1,
+                                         tab: tab) {
                 cards.append(card)
             }
         }
@@ -48,7 +50,7 @@ extension APIClient {
         if let nextURL, let url = URL(string: nextURL), APIClient.isAllowed(url) {
             let headers = Self.appHeaders(for: url)
             let data = try await getData(url, extraHeaders: headers)
-            return try feedPage(from: data, rankOffset: rankOffset)
+            return try feedPage(from: data, rankOffset: rankOffset, tab: tab)
         }
         switch tab {
         case .recommend:
@@ -56,7 +58,8 @@ extension APIClient {
                 do {
                     let url = ZhihuURL.make(ZhihuURL.web,
                         "/api/v3/feed/topstory/recommend", [("limit", "10")])
-                    return try feedPage(from: try await getData(url), rankOffset: 0)
+                    return try feedPage(from: try await getData(url),
+                                        rankOffset: 0, tab: .recommend)
                 } catch let e as APIError where e.isRiskControl {
                     return try await guestRecommend()
                 }
@@ -66,21 +69,24 @@ extension APIClient {
             let url = ZhihuURL.make(ZhihuURL.web,
                 "/api/v3/feed/topstory/hot-lists/total", [("limit", "50")])
             do {
-                return try feedPage(from: try await getData(url), rankOffset: 0)
+                return try feedPage(from: try await getData(url),
+                                    rankOffset: 0, tab: .hot)
             } catch let e as APIError where e.isRiskControl {
                 // 热榜是公开读：去掉登录 cookie 再试一次
                 return try feedPage(
-                    from: try await getData(url, auth: .guest), rankOffset: 0)
+                    from: try await getData(url, auth: .guest),
+                    rankOffset: 0, tab: .hot)
             }
         case .following:
             if await isLoggedIn {
                 let url = ZhihuURL.make(ZhihuURL.web, "/api/v3/moments",
                                         [("limit", "10")])
-                return try feedPage(from: try await getData(url), rankOffset: 0)
+                return try feedPage(from: try await getData(url),
+                                    rankOffset: 0, tab: .following)
             }
             let url = Self.appMomentsURL()
             let data = try await getData(url, extraHeaders: Self.appHeaders(for: url))
-            return try feedPage(from: data, rankOffset: 0)
+            return try feedPage(from: data, rankOffset: 0, tab: .following)
         }
     }
 
@@ -88,12 +94,13 @@ extension APIClient {
         let url = Self.appRecommendURL()
         do {
             let data = try await getData(url, extraHeaders: Self.appHeaders(for: url))
-            return try feedPage(from: data, rankOffset: 0)
+            return try feedPage(from: data, rankOffset: 0, tab: .recommend)
         } catch let e as APIError where e.isRiskControl {
             let fallback = ZhihuURL.make(ZhihuURL.web,
                 "/api/v3/explore/guest/feeds",
                 [("limit", "15"), ("ws_qiangzhisafe", "0")])
-            return try feedPage(from: try await getData(fallback), rankOffset: 0)
+            return try feedPage(from: try await getData(fallback),
+                                rankOffset: 0, tab: .recommend)
         }
     }
 
@@ -132,11 +139,12 @@ extension APIClient {
         }
     }
 
-    static func normalize(_ item: RawFeedItem, rank: Int) -> FeedCard? {
+    static func normalize(_ item: RawFeedItem, rank: Int,
+                          tab: FeedTab) -> FeedCard? {
         guard let t = item.target else { return nil }
-        // 广告/推广卡、盐选付费内容直接丢弃
+        // 纯广告卡没有可渲染的目标类型，始终丢弃；
+        // 其余推广/营销与质量过滤走「过滤与推荐」开关。
         if t.type == "ad" || item.type == "ad" { return nil }
-        if t.paidInfo?.isPaid == true { return nil }
         var card = FeedCard(id: "", kind: .unknown)
         card.author = t.author ?? item.actors?.first
         card.actionText = item.actionText
@@ -200,7 +208,40 @@ extension APIClient {
             return nil
         }
         if card.id.hasSuffix("-") || card.id.isEmpty { return nil }
+        if FeedFilter.shouldFilter(Self.filterSignals(item, target: t,
+                                                       card: card),
+                                   tab: tab,
+                                   rules: FeedFilterRules.current) {
+            return nil
+        }
         return card
+    }
+
+    /// 从原始条目提取过滤信号（字段依据见 FeedFilter.swift 注释）。
+    static func filterSignals(_ item: RawFeedItem, target t: RawFeedTarget,
+                              card: FeedCard) -> FeedFilterSignals {
+        var s = FeedFilterSignals()
+        s.kind = card.kind
+        s.voteCount = card.voteCount
+        s.answerCount = t.rawAnswerCount
+        s.followerCount = t.rawFollowerCount
+        s.isPaid = t.paidInfo != nil
+            || t.answerType?.uppercased() == "PAID"
+        s.isAdPromotion = item.promotionExtraIsCard
+        s.isLabeled = t.isLabeled
+        let author = t.author ?? item.actors?.first
+        s.isOrgAuthor = author?.isOrg ?? false
+        s.isAdvertiser = author?.isAdvertiser ?? false
+        s.isFollowingAuthor = author?.isFollowing ?? false
+        s.upvotedByFollowee = t.upvotedByFollowee
+        s.htmlTexts = [t.contentText, t.excerpt, t.excerptNew]
+            .compactMap { $0 }
+        s.urls = [t.url].compactMap { $0 }
+        for seg in t.pinSegments ?? [] {
+            if let c = seg.content { s.htmlTexts.append(c) }
+            if let u = seg.url { s.urls.append(u) }
+        }
+        return s
     }
 
     static func pinHTML(_ segments: [RawFeedTarget.PinSegment]) -> String {

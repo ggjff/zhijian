@@ -291,7 +291,7 @@ struct MeView: View {
                             startPoint: .center, endPoint: .bottom)
                             .frame(height: 190)
                         HStack(spacing: 12) {
-                            AvatarView(url: me.avatarURL, size: 44)
+                            AvatarView(url: me.avatarURL, size: 40)
                                 .overlay(
                                     Circle().stroke(.white, lineWidth: 2))
                             Button {
@@ -325,7 +325,7 @@ struct MeView: View {
                             .buttonStyle(.plain)
                             Spacer()
                         }
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, 28)
                         .padding(.bottom, 14)
                     }
                     .listRowInsets(EdgeInsets())
@@ -416,6 +416,11 @@ struct MeView: View {
                     AppearanceSettingsView()
                 } label: {
                     Text("外观")
+                }
+                NavigationLink {
+                    FilterSettingsView()
+                } label: {
+                    Text("过滤与推荐")
                 }
                 if session.isLoggedIn {
                     Picker("默认收藏夹",
@@ -642,6 +647,84 @@ struct MeView: View {
         }.value
         clearingCache = false
         session.showToast("已清除缓存（释放 \(CacheManager.format(freed))）")
+    }
+}
+
+/// 过滤与推荐：屏蔽推广营销内容 + 低质量内容过滤，默认全开。
+/// 推广规则作用于推荐/关注流，质量过滤只作用于推荐流，热榜不过滤。
+struct FilterSettingsView: View {
+    @AppStorage(FeedFilterKeys.blockPaid) private var blockPaid = true
+    @AppStorage(FeedFilterKeys.blockAdPlatform)
+    private var blockAdPlatform = true
+    @AppStorage(FeedFilterKeys.blockZhihuSchool)
+    private var blockZhihuSchool = true
+    @AppStorage(FeedFilterKeys.blockWeChat) private var blockWeChat = true
+    @AppStorage(FeedFilterKeys.blockLabeled) private var blockLabeled = true
+    @AppStorage(FeedFilterKeys.blockOrgAuthor)
+    private var blockOrgAuthor = true
+    @AppStorage(FeedFilterKeys.blockAdvertiser)
+    private var blockAdvertiser = true
+    @AppStorage(FeedFilterKeys.enableQuality)
+    private var enableQuality = true
+    @AppStorage(FeedFilterKeys.qualityLevel)
+    private var qualityLevel = "standard"
+    @AppStorage(FeedFilterKeys.longPressUninterested)
+    private var longPressUninterested = true
+
+    var body: some View {
+        List {
+            Section("屏蔽推广与营销内容") {
+                filterToggle("知乎盐选付费内容", icon: "diamond",
+                             isOn: $blockPaid)
+                filterToggle("知乎广告平台推广", icon: "megaphone",
+                             isOn: $blockAdPlatform)
+                filterToggle("知乎学堂课程卡片", icon: "graduationcap",
+                             isOn: $blockZhihuSchool)
+                filterToggle("微信公众号引流文章",
+                             icon: "bubble.left.and.bubble.right",
+                             isOn: $blockWeChat)
+                filterToggle("带推广标记的内容", icon: "tag",
+                             isOn: $blockLabeled)
+                filterToggle("机构号发布的内容", icon: "building.2",
+                             isOn: $blockOrgAuthor)
+                filterToggle("广告主发布的内容", icon: "banknote",
+                             isOn: $blockAdvertiser)
+            }
+            Section {
+                filterToggle("启用质量过滤", icon: "chart.bar",
+                             isOn: $enableQuality)
+                Picker(selection: $qualityLevel) {
+                    Text("宽松").tag("loose")
+                    Text("标准").tag("standard")
+                    Text("严格").tag("strict")
+                } label: {
+                    Label("过滤强度", systemImage: "gauge.with.needle")
+                }
+                .disabled(!enableQuality)
+            } header: {
+                Text("过滤低质量内容")
+            } footer: {
+                Text("按赞同数等阈值过滤低质量内容，仅作用于推荐流；推广屏蔽作用于推荐与关注流，热榜不过滤。修改后下拉刷新信息流生效。")
+            }
+            Section {
+                filterToggle("长按不感兴趣", icon: "eye.slash",
+                             isOn: $longPressUninterested)
+            } header: {
+                Text("推荐反馈")
+            } footer: {
+                Text("开启后长按信息流卡片可标记不感兴趣，减少相似推荐。")
+            }
+        }
+        .navigationTitle("过滤与推荐")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func filterToggle(_ title: String, icon: String,
+                              isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            Label(title, systemImage: icon)
+        }
+        .tint(Theme.accent)
     }
 }
 
