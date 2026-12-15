@@ -15,8 +15,7 @@ struct DetailActionBar: View {
             Divider()
             HStack(spacing: 0) {
             Button(action: onVote) {
-                Label(Format.count(voteCount),
-                      systemImage: voted ? "arrowtriangle.up.fill" : "arrowtriangle.up")
+                CountLabel(text: Format.count(voteCount), systemImage: voted ? "arrowtriangle.up.fill" : "arrowtriangle.up")
                     .frame(maxWidth: .infinity)
             }
             .foregroundStyle(voted ? Theme.accent : .primary)
@@ -26,7 +25,7 @@ struct DetailActionBar: View {
             }
             .foregroundStyle(collected ? Color.orange : .primary)
             Button(action: onComments) {
-                Label(Format.count(commentCount), systemImage: "text.bubble")
+                CountLabel(text: Format.count(commentCount), systemImage: "text.bubble")
                     .frame(maxWidth: .infinity)
             }
             .foregroundStyle(.primary)
@@ -622,12 +621,10 @@ struct AnswerRow: View {
                 .lineLimit(4)
                 .multilineTextAlignment(.leading)
             HStack(spacing: 14) {
-                Label(Format.count(answer.voteupCount),
-                      systemImage: "arrowtriangle.up")
+                CountLabel(text: Format.count(answer.voteupCount), systemImage: "arrowtriangle.up")
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
-                Label(Format.count(answer.commentCount),
-                      systemImage: "text.bubble")
+                CountLabel(text: Format.count(answer.commentCount), systemImage: "text.bubble")
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                 if answer.createdTime > 0 {

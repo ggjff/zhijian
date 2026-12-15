@@ -239,7 +239,7 @@ struct SearchRow: View {
                             .layoutPriority(-1)
                     }
                     if let votes = obj?.voteupCount, votes > 0 {
-                        Label(Format.count(votes), systemImage: "arrowtriangle.up")
+                        CountLabel(text: Format.count(votes), systemImage: "arrowtriangle.up")
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }

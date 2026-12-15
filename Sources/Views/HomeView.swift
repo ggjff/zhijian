@@ -259,17 +259,17 @@ struct FeedCardRow: View {
             }
             Spacer(minLength: 8)
             if let hot = card.hotValue, !hot.isEmpty {
-                Label(hot, systemImage: "flame")
+                CountLabel(text: hot, systemImage: "flame")
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
             if card.voteCount > 0 {
-                Label(Format.count(card.voteCount), systemImage: "arrowtriangle.up")
+                CountLabel(text: Format.count(card.voteCount), systemImage: "arrowtriangle.up")
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
             if card.commentCount > 0 {
-                Label(Format.count(card.commentCount), systemImage: "text.bubble")
+                CountLabel(text: Format.count(card.commentCount), systemImage: "text.bubble")
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }

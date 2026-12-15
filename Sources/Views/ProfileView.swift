@@ -74,10 +74,8 @@ struct ProfileView: View {
                                             .lineLimit(3)
                                             .multilineTextAlignment(.leading)
                                         HStack(spacing: 14) {
-                                            Label(Format.count(article.voteupCount),
-                                                  systemImage: "arrowtriangle.up")
-                                            Label(Format.count(article.commentCount),
-                                                  systemImage: "text.bubble")
+                                            CountLabel(text: Format.count(article.voteupCount), systemImage: "arrowtriangle.up")
+                                            CountLabel(text: Format.count(article.commentCount), systemImage: "text.bubble")
                                         }
                                         .font(.caption)
                                         .foregroundStyle(.secondary)

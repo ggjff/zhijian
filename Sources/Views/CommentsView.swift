@@ -118,8 +118,7 @@ struct CommentRow: View {
                 Button {
                     Task { await toggleLike() }
                 } label: {
-                    Label(Format.count(likeCount),
-                          systemImage: liked ? "hand.thumbsup.fill" : "hand.thumbsup")
+                    CountLabel(text: Format.count(likeCount), systemImage: liked ? "hand.thumbsup.fill" : "hand.thumbsup")
                 }
                 .foregroundStyle(liked ? Theme.accent : .secondary)
                 if let ip = comment.ipLabel, !ip.isEmpty {

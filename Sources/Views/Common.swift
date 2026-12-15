@@ -33,6 +33,21 @@ struct AvatarView: View {
     }
 }
 
+/// 图标+数字计数：间距收紧到 3pt（Label 默认间距太宽），不换行。
+struct CountLabel: View {
+    let text: String
+    let systemImage: String
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: systemImage)
+            Text(text)
+                .lineLimit(1)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
 /// 正文图：按宽度自适应，加载中占位。
 struct CachedImage: View {
     let url: String
