@@ -1,24 +1,24 @@
 {
   "apps": [
     {
-      "buildVersion": "14",
+      "buildVersion": "19",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.14/Zhijian.ipa",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.19/Zhijian.ipa",
       "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 531389,
-      "version": "0.1.14",
-      "versionDate": "2026-12-15T06:18:07Z",
+      "size": 544866,
+      "version": "0.1.19",
+      "versionDate": "2026-12-15T06:38:56Z",
       "versions": [
         {
-          "version": "0.1.14",
-          "buildVersion": "14",
-          "date": "2026-12-15T06:18:07Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.14/Zhijian.ipa",
-          "size": 531389,
-          "localizedDescription": "核心版：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。"
+          "version": "0.1.19",
+          "buildVersion": "19",
+          "date": "2026-12-15T06:38:56Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.19/Zhijian.ipa",
+          "size": 544866,
+          "localizedDescription": "- 设置新增「清除缓存」：显示占用大小，一键清图片与信息流快照缓存（不动登录与搜索历史）\n- 设置新增「显示热榜」开关：关掉后首页只显示推荐/关注\n- 搜索移到主页右上角，底部只剩首页/我的\n- 点赞/评论图标与数字间距收紧\n- 新增搜索历史与「显示搜索历史」开关\n- 修复搜索页残留上次搜索结果\n- 信息流卡片底部改版：去掉类型标签，作者名左下角完整显示，赞同/评论数右下角\n- 回答支持左右滑动切换，赞同/收藏/评论按钮移到回答底部"
         }
       ]
     }
