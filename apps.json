@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "41",
+      "buildVersion": "42",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.41/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v0.1.41",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.42/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v0.1.42",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1199320,
-      "version": "0.1.41",
-      "versionDate": "2026-12-15T11:36:32Z",
+      "size": 1198351,
+      "version": "0.1.42",
+      "versionDate": "2026-12-15T11:46:26Z",
       "versions": [
+        {
+          "version": "0.1.42",
+          "buildVersion": "42",
+          "date": "2026-12-15T11:46:26Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.42/Zhijian.ipa",
+          "size": 1198351,
+          "localizedDescription": "- 「我的」banner 加高，图片上下裁切更少\n- 右划返回改为系统跟手动画（露出上一页）"
+        },
         {
           "version": "0.1.41",
           "buildVersion": "41",
