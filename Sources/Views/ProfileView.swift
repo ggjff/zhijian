@@ -247,6 +247,7 @@ struct MeView: View {
     @State private var cacheSize: Int64?
     @State private var showClearCacheConfirm = false
     @State private var clearingCache = false
+    @State private var showLogoutConfirm = false
 
     var body: some View {
         List {
@@ -357,7 +358,7 @@ struct MeView: View {
             if session.isLoggedIn {
                 Section {
                     Button(role: .destructive) {
-                        Task { await session.logout() }
+                        showLogoutConfirm = true
                     } label: {
                         Text("退出登录")
                     }
@@ -378,6 +379,15 @@ struct MeView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("将清除图片、接口和信息流快照缓存，不影响登录状态、搜索历史和设置。")
+        }
+        .confirmationDialog("退出登录？", isPresented: $showLogoutConfirm,
+                            titleVisibility: .visible) {
+            Button("退出登录", role: .destructive) {
+                Task { await session.logout() }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("退出后需要重新登录才能看关注动态和收藏夹。")
         }
     }
 
