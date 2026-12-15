@@ -5,7 +5,7 @@
 - 浅色：白底 + 知乎蓝字
 - 深色：黑底 + 知乎蓝字
 - 染色：黑底 + 灰阶字
-CI 在构建前运行本脚本，PNG 不入库。
+图标已改为行书「知」设计稿并入库；CI 运行本脚本时若 PNG 已存在则跳过，不覆盖。
 """
 import glob
 from pathlib import Path
@@ -16,6 +16,12 @@ S = 1024
 OUT = Path(__file__).resolve().parent.parent / \
     "Resources/Assets.xcassets/AppIcon.appiconset"
 ZHIHU_BLUE = (0, 102, 255)
+
+# 设计稿图标已入库，存在则不重新生成，避免覆盖
+if all((OUT / n).exists() for n in
+       ("icon-1024.png", "icon-1024-dark.png", "icon-1024-tinted.png")):
+    print("icons already present, skip generation")
+    raise SystemExit(0)
 
 # macOS runner 上的 CJK 字体候选（PingFang 优先），逐个尝试
 FONT_CANDIDATES = [
