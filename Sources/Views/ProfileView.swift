@@ -252,29 +252,40 @@ struct MeView: View {
         List {
             if let me = session.me, session.isLoggedIn {
                 Section {
-                    Button {
-                        let key = me.profileKey
-                        if !key.isEmpty {
-                            push(.member(key: key))
-                        }
-                    } label: {
-                        HStack(spacing: 14) {
-                            AvatarView(url: me.avatarURL, size: 56)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(me.name).font(.headline)
-                                if let headline = me.headline, !headline.isEmpty {
-                                    Text(headline)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
+                    VStack(spacing: 0) {
+                        // 官方 App「我的」页同款 banner 图（账号 cover_url）
+                        banner(me)
+                        Button {
+                            let key = me.profileKey
+                            if !key.isEmpty {
+                                push(.member(key: key))
                             }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption).foregroundStyle(.secondary)
+                        } label: {
+                            HStack(spacing: 14) {
+                                AvatarView(url: me.avatarURL, size: 56)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(me.name).font(.headline)
+                                    if let headline = me.headline,
+                                       !headline.isEmpty {
+                                        Text(headline)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
                 }
                 Section {
                     Button {
@@ -368,6 +379,35 @@ struct MeView: View {
         } message: {
             Text("将清除图片、接口和信息流快照缓存，不影响登录状态、搜索历史和设置。")
         }
+    }
+
+    /// banner 图：有 cover_url 显示图片，没有用知乎蓝渐变兜底。
+    @ViewBuilder
+    private func banner(_ me: Member) -> some View {
+        if let cover = me.coverURL, !cover.isEmpty,
+           let url = URL(string: cover) {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().scaledToFill()
+                default:
+                    bannerFallback
+                }
+            }
+            .frame(height: 140)
+            .frame(maxWidth: .infinity)
+            .clipped()
+        } else {
+            bannerFallback
+                .frame(height: 140)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var bannerFallback: some View {
+        LinearGradient(
+            colors: [Theme.accent, Theme.accent.opacity(0.55)],
+            startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
     private func clearCache() async {
