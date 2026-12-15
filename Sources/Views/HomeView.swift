@@ -252,25 +252,10 @@ struct FeedCardRow: View {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
-            Spacer(minLength: 8)
-            Text(kindLabel)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
         }
         .font(.caption)
         .monospacedDigit()
         .foregroundStyle(.secondary)
-    }
-
-    private var kindLabel: String {
-        switch card.kind {
-        case .answer: return "回答"
-        case .article: return "文章"
-        case .question: return "问题"
-        case .pin: return "想法"
-        case .video: return "视频"
-        default: return ""
-        }
     }
 
     private func open() {
