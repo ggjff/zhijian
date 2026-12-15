@@ -5,7 +5,7 @@
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
       "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.25/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=20261215",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
       "size": 1009161,
