@@ -84,3 +84,4 @@ if __name__ == "__main__":
 # retrigger: run 57 both matrix jobs cancelled while queued (no runner assigned)
 # rerun: run 58 dual-pool queued, no runner acquired (2026-12-16 01:32 CST)
 # retrigger: run 59 both matrix jobs cancelled while queued (no runner assigned)
+# retrigger: run 60 both matrix jobs cancelled while queued (no runner assigned)
