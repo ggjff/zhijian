@@ -253,38 +253,49 @@ struct MeView: View {
         List {
             if let me = session.me, session.isLoggedIn {
                 Section {
-                    VStack(spacing: 0) {
-                        // 官方 App「我的」页同款 banner 图（账号 cover_url）
-                        banner(me)
-                        Button {
-                            let key = me.profileKey
-                            if !key.isEmpty {
-                                push(.member(key: key))
-                            }
-                        } label: {
-                            HStack(spacing: 14) {
+                    // 官方 App「我的」页同款 banner 图（账号 cover_url），
+                    // 头像和名称叠在 banner 左下角，整块点进个人页。
+                    Button {
+                        let key = me.profileKey
+                        if !key.isEmpty {
+                            push(.member(key: key))
+                        }
+                    } label: {
+                        ZStack(alignment: .bottomLeading) {
+                            banner(me)
+                            LinearGradient(
+                                colors: [.clear, .black.opacity(0.45)],
+                                startPoint: .center, endPoint: .bottom)
+                                .frame(height: 140)
+                            HStack(spacing: 12) {
                                 AvatarView(url: me.avatarURL, size: 56)
+                                    .overlay(
+                                        Circle().stroke(
+                                            .white, lineWidth: 2))
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(me.name).font(.headline)
+                                    Text(me.name)
+                                        .font(.headline)
+                                        .foregroundStyle(.white)
                                     if let headline = me.headline,
                                        !headline.isEmpty {
                                         Text(headline)
                                             .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(
+                                                .white.opacity(0.85))
                                             .lineLimit(1)
                                     }
                                 }
                                 Spacer()
                                 Image(systemName: "chevron.right")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(.white.opacity(0.85))
                             }
                             .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                            .contentShape(Rectangle())
+                            .padding(.bottom, 14)
                         }
-                        .buttonStyle(.plain)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
                 }
@@ -365,7 +376,8 @@ struct MeView: View {
                 }
             }
         }
-        .navigationTitle("我的")
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
         .task {
             cacheSize = await Task.detached {
                 CacheManager.totalSize()
