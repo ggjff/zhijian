@@ -160,20 +160,32 @@ struct SearchRow: View {
                 }
                 HStack(spacing: 12) {
                     Text(kindLabel)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                     if let author = obj?.author?.name {
-                        Text(author).lineLimit(1)
+                        Text(author)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .layoutPriority(-1)
                     }
                     if let votes = obj?.voteupCount, votes > 0 {
                         Label(Format.count(votes), systemImage: "arrowtriangle.up")
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     if let answers = obj?.answerCount, answers > 0 {
                         Text("\(Format.count(answers)) 回答")
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     if let followers = obj?.followerCount, followers > 0 {
                         Text("\(Format.count(followers)) 关注")
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                 }
                 .font(.caption)
+                .monospacedDigit()
                 .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

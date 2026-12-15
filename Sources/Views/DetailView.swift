@@ -624,13 +624,20 @@ struct AnswerRow: View {
             HStack(spacing: 14) {
                 Label(Format.count(answer.voteupCount),
                       systemImage: "arrowtriangle.up")
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 Label(Format.count(answer.commentCount),
                       systemImage: "text.bubble")
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 if answer.createdTime > 0 {
                     Text(Format.time(answer.createdTime))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
             .font(.caption)
+            .monospacedDigit()
             .foregroundStyle(.secondary)
         }
         .padding(.vertical, 6)

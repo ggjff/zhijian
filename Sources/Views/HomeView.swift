@@ -226,25 +226,39 @@ struct FeedCardRow: View {
             if let author = card.author, !author.name.isEmpty, card.rank == nil {
                 HStack(spacing: 5) {
                     AvatarView(url: author.avatarURL, size: 18)
-                    Text(author.name).lineLimit(1)
+                    Text(author.name)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
+                .layoutPriority(-1)
             }
             if let hot = card.hotValue, !hot.isEmpty {
                 Label(hot, systemImage: "flame")
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             if card.voteCount > 0 {
                 Label(Format.count(card.voteCount), systemImage: "arrowtriangle.up")
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             if card.commentCount > 0 {
                 Label(Format.count(card.commentCount), systemImage: "text.bubble")
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             if card.kind == .question && card.answerCount > 0 {
                 Text("\(Format.count(card.answerCount)) 回答")
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
-            Spacer()
+            Spacer(minLength: 8)
             Text(kindLabel)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
         }
         .font(.caption)
+        .monospacedDigit()
         .foregroundStyle(.secondary)
     }
 
