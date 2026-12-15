@@ -293,13 +293,6 @@ struct MeView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Section {
-                    Button(role: .destructive) {
-                        Task { await session.logout() }
-                    } label: {
-                        Text("退出登录")
-                    }
-                }
             } else {
                 Section {
                     VStack(spacing: 14) {
@@ -348,6 +341,16 @@ struct MeView: View {
                 LabeledContent("协议", value: "GPL-3.0")
             } footer: {
                 Text("知简是第三方开源客户端，与知乎官方无关。接口逻辑参考 huamurui/zhihu-minus-minus。")
+            }
+            // 退出登录放最下边，避免在收藏夹附近误触
+            if session.isLoggedIn {
+                Section {
+                    Button(role: .destructive) {
+                        Task { await session.logout() }
+                    } label: {
+                        Text("退出登录")
+                    }
+                }
             }
         }
         .navigationTitle("我的")
