@@ -33,8 +33,11 @@ struct ProfileView: View {
                         if tab == 0 {
                             ForEach(answers) { answer in
                                 Button {
-                                    push(.answer(id: answer.id,
-                                                 title: answer.question?.title))
+                                    push(.answer(
+                                        id: answer.id,
+                                        title: answer.question?.title,
+                                        context: AnswerContext(
+                                            questionID: answer.question?.id)))
                                 } label: {
                                     VStack(alignment: .leading, spacing: 6) {
                                         if let q = answer.question {

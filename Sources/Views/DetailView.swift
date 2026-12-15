@@ -68,9 +68,162 @@ struct AuthorHeader: View {
     }
 }
 
+/// 回答详情：同问题回答左右滑动切换（左滑下一个、右滑上一个）。
 struct AnswerDetailView: View {
     let answerID: String
     var questionTitle: String?
+    var context: AnswerContext?
+    @Environment(SessionStore.self) private var session
+    @State private var ids: [String]
+    @State private var index: Int
+    @State private var questionID: String?
+    @State private var sortBy: String
+    @State private var offset: Int
+    @State private var isEnd: Bool
+    @State private var total: Int
+    @State private var sequenceReady: Bool
+    @State private var loadingMore = false
+
+    init(answerID: String, questionTitle: String? = nil,
+         context: AnswerContext? = nil) {
+        self.answerID = answerID
+        self.questionTitle = questionTitle
+        self.context = context
+        if let context, !context.answerIDs.isEmpty {
+            _ids = State(initialValue: context.answerIDs)
+            _index = State(initialValue:
+                min(max(context.index, 0), context.answerIDs.count - 1))
+            _offset = State(initialValue: context.loadedCount > 0
+                ? context.loadedCount : context.answerIDs.count)
+            _isEnd = State(initialValue: context.isEnd)
+            _sequenceReady = State(initialValue: true)
+        } else {
+            _ids = State(initialValue: [answerID])
+            _index = State(initialValue: 0)
+            _offset = State(initialValue: 0)
+            _isEnd = State(initialValue: false)
+            _sequenceReady = State(initialValue: false)
+        }
+        _questionID = State(initialValue: context?.questionID)
+        _sortBy = State(initialValue: context?.sortBy ?? "default")
+        _total = State(initialValue: context?.totalCount ?? 0)
+    }
+
+    var body: some View {
+        TabView(selection: $index) {
+            ForEach(Array(ids.enumerated()), id: \.element) { i, id in
+                AnswerPageView(
+                    answerID: id,
+                    questionTitle: questionTitle,
+                    isNear: abs(i - index) <= 1,
+                    onLoaded: id == answerID ? { answer in
+                        if questionID == nil, let qid = answer.question?.id,
+                           !qid.isEmpty {
+                            questionID = qid
+                            Task { await prepareSequence() }
+                        }
+                    } : nil)
+                    .tag(i)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .overlay(alignment: .topTrailing) {
+            if ids.count > 1 {
+                Text(total > 0 ? "\(index + 1) / \(total)"
+                               : "第 \(index + 1) 个回答")
+                    .font(.caption)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(.trailing, 12)
+                    .padding(.top, 8)
+            }
+        }
+        .navigationTitle("回答")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await prepareSequence() }
+        .onChange(of: index) { _, newIndex in
+            if newIndex >= ids.count - 3 {
+                Task { await loadMore() }
+            }
+        }
+    }
+
+    /// 独立打开（信息流/搜索/主页）时拉取同问题回答序列并定位当前回答。
+    private func prepareSequence() async {
+        guard !sequenceReady, let questionID, !questionID.isEmpty else { return }
+        sequenceReady = true
+        var fetched: [String] = []
+        var fetchedOffset = 0
+        var end = false
+        // 最多拉 3 页找当前回答，避免为定位刷太多请求
+        for _ in 0..<3 {
+            do {
+                let page = try await session.api.questionAnswers(
+                    id: questionID, offset: fetchedOffset, sortBy: sortBy)
+                let known = Set(fetched)
+                fetched += page.data.map(\.id).filter {
+                    !$0.isEmpty && !known.contains($0)
+                }
+                fetchedOffset += page.data.count
+                end = page.paging?.isEnd ?? true
+                if let totals = page.paging?.totals, totals > 0 {
+                    total = totals
+                }
+                if fetched.contains(answerID) || end || page.data.isEmpty {
+                    break
+                }
+            } catch {
+                break
+            }
+        }
+        guard !fetched.isEmpty else { return }
+        offset = fetchedOffset
+        isEnd = end
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            if let pos = fetched.firstIndex(of: answerID) {
+                ids = fetched
+                index = pos
+            } else {
+                // 当前回答不在前几页：当前置顶，后面接热门回答序列
+                ids = [answerID] + fetched.filter { $0 != answerID }
+                index = 0
+            }
+        }
+    }
+
+    private func loadMore() async {
+        guard sequenceReady, !loadingMore, !isEnd,
+              let questionID, !questionID.isEmpty else { return }
+        loadingMore = true
+        defer { loadingMore = false }
+        do {
+            let page = try await session.api.questionAnswers(
+                id: questionID, offset: offset, sortBy: sortBy)
+            let known = Set(ids)
+            ids += page.data.map(\.id).filter {
+                !$0.isEmpty && !known.contains($0)
+            }
+            offset += page.data.count
+            isEnd = page.paging?.isEnd ?? true
+            if let totals = page.paging?.totals, totals > 0 {
+                total = totals
+            }
+        } catch {
+            isEnd = true
+        }
+    }
+}
+
+/// 单个回答页（分页容器中的一页），状态独立。
+struct AnswerPageView: View {
+    let answerID: String
+    var questionTitle: String?
+    /// 是否在当前页 ±1 范围内；范围外不发请求，避免一次拉太多
+    var isNear: Bool = true
+    var onLoaded: ((Answer) -> Void)?
     @Environment(SessionStore.self) private var session
     @Environment(\.pushRoute) private var push
     @State private var answer: Answer?
@@ -125,9 +278,9 @@ struct AnswerDetailView: View {
                 LoadingView()
             }
         }
-        .navigationTitle("回答")
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task(id: isNear) {
+            if isNear { await load() }
+        }
     }
 
     private func load() async {
@@ -138,6 +291,7 @@ struct AnswerDetailView: View {
             voted = (a.relationship?.voting ?? 0) > 0
             collected = a.relationship?.isFavorited ?? false
             voteCount = a.voteupCount
+            onLoaded?(a)
         } catch {
             self.error = (error as? APIError)?.errorDescription
                 ?? error.localizedDescription
@@ -339,10 +493,20 @@ struct QuestionView: View {
                         }
                     }
                     Section {
-                        ForEach(answers) { answer in
+                        ForEach(Array(answers.enumerated()),
+                                id: \.element.id) { i, answer in
                             Button {
-                                push(.answer(id: answer.id,
-                                             title: question?.title))
+                                push(.answer(
+                                    id: answer.id,
+                                    title: question?.title,
+                                    context: AnswerContext(
+                                        questionID: questionID,
+                                        answerIDs: answers.map(\.id),
+                                        index: i,
+                                        sortBy: sortBy,
+                                        totalCount: question?.answerCount ?? 0,
+                                        loadedCount: offset,
+                                        isEnd: isEnd)))
                             } label: {
                                 AnswerRow(answer: answer)
                             }

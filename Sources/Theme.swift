@@ -38,12 +38,13 @@ enum ZhihuLink {
         let parts = url.path.split(separator: "/").map(String.init)
         // /question/{qid}/answer/{aid}
         if parts.count >= 4, parts[0] == "question", parts[2] == "answer" {
-            return .answer(id: parts[3], title: nil)
+            return .answer(id: parts[3], title: nil,
+                           context: AnswerContext(questionID: parts[1]))
         }
         if parts.count >= 2 {
             switch parts[0] {
             case "question": return .question(id: parts[1])
-            case "answer": return .answer(id: parts[1], title: nil)
+            case "answer": return .answer(id: parts[1], title: nil, context: nil)
             case "p": return .article(id: parts[1])
             case "people": return .member(key: parts[1])
             case "pin": return .pin(id: parts[1], content: nil, author: nil)
@@ -54,8 +55,21 @@ enum ZhihuLink {
     }
 }
 
+/// 回答左右滑动的上下文：同问题回答序列。
+/// answerIDs 为空时只带 questionID，详情页自行拉取序列定位当前回答。
+struct AnswerContext: Hashable {
+    var questionID: String?
+    var answerIDs: [String] = []
+    var index: Int = 0
+    var sortBy: String = "default"
+    var totalCount: Int = 0
+    /// 已加载条数（下一页 offset）；0 表示用 answerIDs.count
+    var loadedCount: Int = 0
+    var isEnd: Bool = false
+}
+
 enum Route: Hashable {
-    case answer(id: String, title: String?)
+    case answer(id: String, title: String?, context: AnswerContext?)
     case article(id: String)
     case question(id: String)
     case member(key: String)

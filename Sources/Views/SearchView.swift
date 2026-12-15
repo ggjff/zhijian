@@ -81,7 +81,8 @@ struct SearchView: View {
         guard let obj = item.object else { return }
         switch obj.type {
         case "answer":
-            push(.answer(id: obj.id, title: obj.question?.title))
+            push(.answer(id: obj.id, title: obj.question?.title,
+                         context: AnswerContext(questionID: obj.question?.id)))
         case "article":
             push(.article(id: obj.id))
         case "question":

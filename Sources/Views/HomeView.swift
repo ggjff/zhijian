@@ -264,7 +264,8 @@ struct FeedCardRow: View {
             .last.map(String.init) ?? card.id
         switch card.kind {
         case .answer:
-            push(.answer(id: rawID, title: card.title.isEmpty ? nil : card.title))
+            push(.answer(id: rawID, title: card.title.isEmpty ? nil : card.title,
+                         context: AnswerContext(questionID: card.questionID)))
         case .article:
             push(.article(id: rawID))
         case .question:

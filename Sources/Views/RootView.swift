@@ -70,8 +70,8 @@ struct RouteView: View {
 
     var body: some View {
         switch route {
-        case .answer(let id, let title):
-            AnswerDetailView(answerID: id, questionTitle: title)
+        case .answer(let id, let title, let context):
+            AnswerDetailView(answerID: id, questionTitle: title, context: context)
         case .article(let id):
             ArticleDetailView(articleID: id)
         case .question(let id):
