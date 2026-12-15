@@ -383,8 +383,6 @@ struct AnswerPageView: View {
     /// 浮动菜单里的赞同状态（回答页底部栏不显示点赞，状态只供菜单用）
     @State private var voted = false
     @State private var voteCount = 0
-    /// 设置开关：回答卡片视图（默认关，保持原样）。开时正文进圆角卡片。
-    @AppStorage("answerCardView") private var answerCardView = false
     @State private var lastScrollDistance: CGFloat = 0
     @State private var edgeTriggered = false
 
@@ -399,8 +397,7 @@ struct AnswerPageView: View {
             if let answer {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        // 作者行+正文+底部操作区；卡片视图开时整块进圆角卡片，
-                        // 关时保持原样平铺。提示文字始终在卡片外。
+                        // 作者行+正文，平铺显示；操作走右下角浮动胶囊。
                         VStack(alignment: .leading, spacing: 16) {
                             // 问题标题只在顶部标题栏显示，正文不再重复
                             AuthorHeader(author: answer.author, time: answer.createdTime)
@@ -427,45 +424,10 @@ struct AnswerPageView: View {
                                     }
                                 }
                             }
-                            // 回答页不显示点赞
-                            DetailActionBar(
-                                hideVote: true,
-                                collected: collected,
-                                commentCount: answer.commentCount,
-                                onCollect: { Task { await collect() } },
-                                onComments: {
-                                    push(.comments(resource: "answers",
-                                                   id: answerID,
-                                                   count: answer.commentCount))
-                                })
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
-                        .background {
-                            if answerCardView {
-                                RoundedRectangle(cornerRadius: 16)
-                                    .fill(Theme.cardBackground)
-                                    .shadow(color: .black.opacity(0.06),
-                                            radius: 8, y: 2)
-                            }
-                        }
-                        .overlay {
-                            if answerCardView {
-                                RoundedRectangle(cornerRadius: 16)
-                                    .strokeBorder(Color.primary.opacity(0.06))
-                            }
-                        }
-                        if pageText != nil {
-                            Text("继续上滑看下一个回答 · 顶部下拉看上一个")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.top, 8)
-                                .padding(.horizontal, answerCardView ? 0 : 16)
-                        }
                     }
-                    .padding(.horizontal, answerCardView ? 12 : 0)
-                    .padding(.vertical, answerCardView ? 12 : 0)
                 }
                 .scrollBounceBehavior(.always)
                 .onScrollGeometryChange(for: ScrollEdge.self) { geometry in
@@ -543,7 +505,17 @@ struct AnswerPageView: View {
                 push(.comments(resource: "answers", id: answerID,
                                count: answer.commentCount))
             } label: {
-                floatingIcon("text.bubble")
+                HStack(spacing: 4) {
+                    Image(systemName: "text.bubble")
+                        .font(.body.weight(.semibold))
+                    Text(Format.count(answer.commentCount))
+                        .font(.subheadline)
+                        .monospacedDigit()
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 12)
+                .frame(height: 48)
+                .contentShape(Rectangle())
             }
             .accessibilityLabel("评论")
             Divider()
@@ -581,6 +553,7 @@ struct AnswerPageView: View {
             }
             .accessibilityLabel("更多")
         }
+        .tint(.primary)
         .background(.ultraThinMaterial, in: Capsule())
         .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
         .padding(.trailing, 16)

@@ -205,7 +205,19 @@ struct SearchView: View {
             // 期间被清空/发起了新搜索，丢弃过期响应。
             guard generation == searchGeneration else { return }
             loading = false
-            let objects = page.data.filter { $0.object != nil }
+            // search_v3 首条常是非内容卡片（相关搜索等），object 非空但
+            // 标题/摘要全空，渲染成顶部空白行；只保留可打开且有标题的。
+            let objects = page.data.filter { item in
+                guard let obj = item.object else { return false }
+                let supported = ["answer", "article", "question",
+                                 "people", "member", "pin"]
+                guard supported.contains(obj.type) else { return false }
+                let title = APIClient.plainText(obj.displayTitle)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let excerpt = APIClient.plainText(obj.excerpt ?? "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                return !title.isEmpty || !excerpt.isEmpty
+            }
             if first {
                 items = objects
                 offset = page.data.count

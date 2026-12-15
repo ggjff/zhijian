@@ -188,12 +188,30 @@ enum RichTextParser {
     }
 
     /// 一段 HTML 里混着文本和图片/链接卡时，按图切开。
+    /// 评论图片是 <a href="图片URL">查看图片</a> 形式，一并切成图片块。
     private static func appendInlineBlocks(_ html: String, fontScale: Double,
                                            baseStyle: UIFont.TextStyle,
                                            into blocks: inout [RichBlock]) {
         var rest = html
         while true {
-            if let imgRange = findTag(rest, name: "img") {
+            let imgRange = findTag(rest, name: "img")
+            let anchor = findImageAnchor(rest)
+            // 取位置更靠前的一个
+            let useAnchor: Bool
+            switch (imgRange, anchor) {
+            case (nil, nil): useAnchor = false
+            case (nil, _): useAnchor = true
+            case (_, nil): useAnchor = false
+            case let (i?, a?): useAnchor = a.range.lowerBound < i.lowerBound
+            }
+            if useAnchor, let anchor {
+                let before = String(rest[..<anchor.range.lowerBound])
+                appendParagraph(before, fontScale: fontScale, baseStyle: baseStyle, into: &blocks)
+                blocks.append(.image(url: anchor.url, caption: nil))
+                rest = String(rest[anchor.range.upperBound...])
+                continue
+            }
+            if let imgRange {
                 let before = String(rest[..<imgRange.lowerBound])
                 appendParagraph(before, fontScale: fontScale, baseStyle: baseStyle, into: &blocks)
                 let tagText = String(rest[imgRange])
@@ -211,6 +229,52 @@ enum RichTextParser {
             break
         }
         appendParagraph(rest, fontScale: fontScale, baseStyle: baseStyle, into: &blocks)
+    }
+
+    /// 找第一个指向图片的 <a>：链接文字为「查看图片」，或 href 是直链图片
+    /// （扩展名 jpg/png/webp/gif，或 pic*.zhimg.com 图床）。普通链接不匹配。
+    private static func findImageAnchor(
+        _ html: String
+    ) -> (range: Range<String.Index>, url: String)? {
+        var searchFrom = html.startIndex
+        while let lt = html[searchFrom...].firstIndex(of: "<") {
+            guard let gt = html[lt...].firstIndex(of: ">") else { return nil }
+            let inner = String(html[html.index(after: lt)..<gt])
+            let parsed = parseTag(inner)
+            let afterOpen = html.index(after: gt)
+            guard parsed.name == "a", !parsed.isClosing,
+                  let href = parsed.attrs["href"], !href.isEmpty else {
+                searchFrom = afterOpen
+                continue
+            }
+            // 配对 </a>
+            guard let closeStart = html[afterOpen...]
+                    .range(of: "</a>", options: .caseInsensitive)?.lowerBound,
+                  let closeEnd = html[closeStart...].firstIndex(of: ">")
+            else {
+                searchFrom = afterOpen
+                continue
+            }
+            let linkText = decodeEntities(
+                stripTags(String(html[afterOpen..<closeStart])))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let url = normalizeImageURL(href)
+            if linkText == "查看图片" || isDirectImageURL(url) {
+                return (lt..<html.index(after: closeEnd), url)
+            }
+            searchFrom = html.index(after: closeEnd)
+        }
+        return nil
+    }
+
+    private static func isDirectImageURL(_ url: String) -> Bool {
+        guard let parsed = URL(string: url),
+              let host = parsed.host?.lowercased() else { return false }
+        let ext = parsed.pathExtension.lowercased()
+        if ["jpg", "jpeg", "png", "webp", "gif"].contains(ext) {
+            return true
+        }
+        return host.hasPrefix("pic") && host.hasSuffix(".zhimg.com")
     }
 
     private static func appendParagraph(_ html: String, fontScale: Double,

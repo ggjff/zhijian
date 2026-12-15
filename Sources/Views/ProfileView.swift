@@ -264,8 +264,6 @@ struct MeView: View {
     /// 设置开关：记录浏览历史（默认开）。
     @AppStorage(BrowseHistory.enabledKey)
     private var recordBrowseHistory = true
-    /// 设置开关：回答卡片视图（默认关）。
-    @AppStorage("answerCardView") private var answerCardView = false
     /// 设置：正文字号系数（小 0.9 / 标准 1.0 / 大 1.12 / 特大 1.25）。
     @AppStorage(ReadingFont.scaleKey) private var fontScale = 1.0
     @State private var cacheSize: Int64?
@@ -388,8 +386,6 @@ struct MeView: View {
                 Text("知简正文字号预览，回答与评论按此大小显示。")
                     .font(ReadingFont.body(scale: fontScale))
                     .foregroundStyle(.secondary)
-                Toggle("回答卡片视图", isOn: $answerCardView)
-                    .tint(Theme.accent)
                 Toggle("记录浏览历史", isOn: $recordBrowseHistory)
                     .tint(Theme.accent)
                 Toggle("显示热榜", isOn: $showHotList)
