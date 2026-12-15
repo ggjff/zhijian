@@ -515,7 +515,7 @@ struct Comment: Decodable, Sendable, Identifiable {
         if let b = c.flexBool(.liked) {
             liked = b
         } else if let rel = try? c.decodeIfPresent(Relationship.self, forKey: .relationship) {
-            liked = (rel?.voting ?? 0) > 0
+            liked = rel.voting > 0
         }
         childCommentCount = c.flexInt(.childCommentCount) ?? 0
         childComments = (try? c.decodeIfPresent([Comment].self, forKey: .childComments)) ?? []
@@ -523,7 +523,7 @@ struct Comment: Decodable, Sendable, Identifiable {
         addressText = c.string(.addressText)
         if addressText == nil,
            let tags = try? c.decodeIfPresent([Tag].self, forKey: .commentTag) {
-            addressText = tags?.first(where: { $0.type == "ip_info" })?.text
+            addressText = tags.first(where: { $0.type == "ip_info" })?.text
         }
     }
 
@@ -546,8 +546,8 @@ struct Comment: Decodable, Sendable, Identifiable {
         guard let w = try? c.decodeIfPresent(AuthorWrapper.self, forKey: key) else {
             return nil
         }
-        if let m = w?.member, !m.name.isEmpty { return m }
-        return w?.direct
+        if let m = w.member, !m.name.isEmpty { return m }
+        return w.direct
     }
 }
 
@@ -688,7 +688,7 @@ struct SearchObject: Decodable, Sendable {
         followerCount = c.flexInt(.followerCount) ?? 0
         answerCount = c.flexInt(.answerCount) ?? 0
         if let info = try? c.decodeIfPresent(ThumbnailInfo.self, forKey: .thumbnailInfo) {
-            thumbnail = info?.thumbnails?.first?.url
+            thumbnail = info.thumbnails?.first?.url
         }
     }
 }

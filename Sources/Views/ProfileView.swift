@@ -245,7 +245,8 @@ struct MeView: View {
             if let me = session.me, session.isLoggedIn {
                 Section {
                     Button {
-                        if let key = me.profileKey {
+                        let key = me.profileKey
+                        if !key.isEmpty {
                             push(.member(key: key))
                         }
                     } label: {
