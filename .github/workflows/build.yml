@@ -41,7 +41,7 @@ jobs:
 
       - name: Archive (unsigned)
         run: |
-          xcodebuild archive \
+          xcodebuild archive  \
             -project Zhijian.xcodeproj \
             -scheme Zhijian \
             -configuration Release \
@@ -49,7 +49,8 @@ jobs:
             -archivePath build/Zhijian.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }}
+            CURRENT_PROJECT_VERSION=${{ github.run_number }}  \
+            MARKETING_VERSION=0.1.${{ github.run_number  }}
 
       - name: Package IPA
         run: |
@@ -69,7 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v0.1.0-build.${{ github.run_number }}"
+          TAG="v0.1.${{ github.run_number }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Zhijian.ipa --clobber
           else
@@ -100,13 +101,13 @@ jobs:
               source = json.load(f)
 
           app = source["apps"][0]
-          app["version"] = "0.1.0"
+          app["version"] = f"0.1.{run}"
           app["buildVersion"] = run
           app["versionDate"] = now
           app["downloadURL"] = download
           app["size"] = size
           app["versions"] = [{
-              "version": "0.1.0",
+              "version": f"0.1.{run}",
               "buildVersion": run,
               "date": now,
               "downloadURL": download,
