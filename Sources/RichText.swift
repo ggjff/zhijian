@@ -35,7 +35,8 @@ enum RichTextParser {
     }
 
     /// 把 HTML 切成块。实现思路：先按块级标签切分，再逐块做行内解析。
-    static func parse(_ html: String) -> [RichBlock] {
+    static func parse(_ html: String, fontScale: Double = 1.0,
+                      baseStyle: UIFont.TextStyle = .body) -> [RichBlock] {
         var blocks: [RichBlock] = []
         var rest = html
         // 统一换行
@@ -53,7 +54,7 @@ enum RichTextParser {
             buffer = ""
             guard !text.isEmpty else { return }
             // buffer 里可能混着 img / a 卡片
-            appendInlineBlocks(text, into: &blocks)
+            appendInlineBlocks(text, fontScale: fontScale, baseStyle: baseStyle, into: &blocks)
         }
 
         while i < rest.endIndex {
@@ -87,7 +88,8 @@ enum RichTextParser {
                     let contentStart = rest.index(after: close)
                     if let (inner, after) = extractInner(rest, from: contentStart, tag: name) {
                         appendBlock(tag: name, inner: inner, attrs: parsed.attrs,
-                                    ordered: inOrderedList, into: &blocks)
+                                    ordered: inOrderedList, fontScale: fontScale,
+                                    baseStyle: baseStyle, into: &blocks)
                         i = after
                         continue
                     } else {
@@ -99,7 +101,7 @@ enum RichTextParser {
                     listCounter += 1
                     let contentStart = rest.index(after: close)
                     if let (inner, after) = extractInner(rest, from: contentStart, tag: "li") {
-                        let attr = inline(inner)
+                        let attr = inline(inner, fontScale: fontScale, baseStyle: baseStyle)
                         if !attr.characters.isEmpty {
                             blocks.append(.listItem(attr, ordered: inOrderedList,
                                                     index: listCounter))
@@ -138,18 +140,19 @@ enum RichTextParser {
 
     private static func appendBlock(
         tag: String, inner: String, attrs: [String: String],
-        ordered: Bool, into blocks: inout [RichBlock]
+        ordered: Bool, fontScale: Double, baseStyle: UIFont.TextStyle,
+        into blocks: inout [RichBlock]
     ) {
         switch tag {
         case "h1", "h2", "h3", "h4", "h5", "h6":
             let level = Int(tag.dropFirst()) ?? 2
-            let attr = inline(inner)
+            let attr = inline(inner, fontScale: fontScale, baseStyle: baseStyle)
             if !attr.characters.isEmpty {
                 blocks.append(.heading(attr, level: level))
             }
         case "blockquote":
             // 引言里可能嵌 p，先拆图再拼文本
-            let sub = parse(inner)
+            let sub = parse(inner, fontScale: fontScale, baseStyle: baseStyle)
             var merged = AttributedString()
             for b in sub {
                 switch b {
@@ -177,20 +180,22 @@ enum RichTextParser {
             if let img = firstImage(in: inner) {
                 blocks.append(.image(url: img.url, caption: img.caption))
             } else {
-                appendInlineBlocks(inner, into: &blocks)
+                appendInlineBlocks(inner, fontScale: fontScale, baseStyle: baseStyle, into: &blocks)
             }
         default: // p / div
-            appendInlineBlocks(inner, into: &blocks)
+            appendInlineBlocks(inner, fontScale: fontScale, baseStyle: baseStyle, into: &blocks)
         }
     }
 
     /// 一段 HTML 里混着文本和图片/链接卡时，按图切开。
-    private static func appendInlineBlocks(_ html: String, into blocks: inout [RichBlock]) {
+    private static func appendInlineBlocks(_ html: String, fontScale: Double,
+                                           baseStyle: UIFont.TextStyle,
+                                           into blocks: inout [RichBlock]) {
         var rest = html
         while true {
             if let imgRange = findTag(rest, name: "img") {
                 let before = String(rest[..<imgRange.lowerBound])
-                appendParagraph(before, into: &blocks)
+                appendParagraph(before, fontScale: fontScale, baseStyle: baseStyle, into: &blocks)
                 let tagText = String(rest[imgRange])
                 let attrs = parseTag(String(tagText.dropFirst().dropLast())).attrs
                 let src = attrs["data-original"] ?? attrs["data-actualsrc"]
@@ -205,10 +210,12 @@ enum RichTextParser {
             }
             break
         }
-        appendParagraph(rest, into: &blocks)
+        appendParagraph(rest, fontScale: fontScale, baseStyle: baseStyle, into: &blocks)
     }
 
-    private static func appendParagraph(_ html: String, into blocks: inout [RichBlock]) {
+    private static func appendParagraph(_ html: String, fontScale: Double,
+                                        baseStyle: UIFont.TextStyle,
+                                        into blocks: inout [RichBlock]) {
         // 链接卡：整段就是一个带 data-draft-title 的 a，或 class 含 link-card
         let trimmed = html.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.hasPrefix("<a"), trimmed.contains("data-draft-title") {
@@ -218,7 +225,7 @@ enum RichTextParser {
                 return
             }
         }
-        let attr = inline(html)
+        let attr = inline(html, fontScale: fontScale, baseStyle: baseStyle)
         let text = String(attr.characters)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.isEmpty {
@@ -251,7 +258,8 @@ enum RichTextParser {
 
     // MARK: 行内解析
 
-    static func inline(_ html: String) -> AttributedString {
+    static func inline(_ html: String, fontScale: Double = 1.0,
+                       baseStyle: UIFont.TextStyle = .body) -> AttributedString {
         var result = AttributedString()
         var style = InlineStyle()
         var styleStack: [InlineStyle] = []
@@ -262,12 +270,15 @@ enum RichTextParser {
             guard !textBuffer.isEmpty else { return }
             var piece = AttributedString(decodeEntities(textBuffer))
             textBuffer = ""
-            if style.bold { piece.font = .body.bold() }
+            if style.bold {
+                piece.font = ReadingFont.font(baseStyle, scale: fontScale, weight: .bold)
+            }
             if style.italic {
-                piece.font = style.bold ? .body.bold().italic() : .body.italic()
+                piece.font = ReadingFont.font(baseStyle, scale: fontScale,
+                                              weight: style.bold ? .bold : .regular).italic()
             }
             if style.code {
-                piece.font = .system(.body, design: .monospaced)
+                piece.font = ReadingFont.font(baseStyle, scale: fontScale, design: .monospaced)
                 piece.backgroundColor = Color.secondary.opacity(0.15)
             }
             if let link = style.link {
@@ -317,7 +328,7 @@ enum RichTextParser {
                     // 行内公式图等：用 alt 文本占位
                     if let alt = parsed.attrs["alt"], !alt.isEmpty {
                         var piece = AttributedString(decodeEntities(alt))
-                        piece.font = .body.italic()
+                        piece.font = ReadingFont.font(baseStyle, scale: fontScale).italic()
                         result += piece
                     }
                 default:
@@ -466,13 +477,18 @@ enum RichTextParser {
 // MARK: - 富文本视图
 
 struct RichTextView: View {
-    let blocks: [RichBlock]
+    let html: String
     var onOpenURL: (URL) -> Void = { _ in }
+    @State private var blocks: [RichBlock]
     @State private var viewerImage: String?
+    /// 设置「正文字号」系数；变化时重新解析（行内粗/斜字体在解析时定字号）。
+    @AppStorage(ReadingFont.scaleKey) private var fontScale = 1.0
 
     init(html: String, onOpenURL: @escaping (URL) -> Void = { _ in }) {
-        self.blocks = RichTextParser.parse(html)
+        self.html = html
         self.onOpenURL = onOpenURL
+        _blocks = State(initialValue: RichTextParser.parse(
+            html, fontScale: ReadingFont.storedScale))
     }
 
     var body: some View {
@@ -491,39 +507,48 @@ struct RichTextView: View {
         )) { item in
             ImageViewer(url: item.url)
         }
+        .onChange(of: fontScale) { _, newScale in
+            blocks = RichTextParser.parse(html, fontScale: newScale)
+        }
     }
 
     @ViewBuilder
     private func blockView(_ block: RichBlock) -> some View {
         switch block {
         case .paragraph(let s):
-            Text(s).font(.body).lineSpacing(5)
+            Text(s).font(ReadingFont.body(scale: fontScale))
+                .lineSpacing(5 * fontScale)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
         case .heading(let s, let level):
             Text(s)
-                .font(level <= 2 ? .title3.bold() : .headline)
+                .font(level <= 2
+                    ? ReadingFont.font(.title3, scale: fontScale, weight: .bold)
+                    : ReadingFont.font(.headline, scale: fontScale, weight: .semibold))
                 .frame(maxWidth: .infinity, alignment: .leading)
         case .quote(let s):
             HStack(alignment: .top, spacing: 10) {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(Theme.accent.opacity(0.5))
                     .frame(width: 3)
-                Text(s).font(.body).foregroundStyle(.secondary).lineSpacing(5)
+                Text(s).font(ReadingFont.body(scale: fontScale))
+                    .foregroundStyle(.secondary).lineSpacing(5 * fontScale)
             }
             .fixedSize(horizontal: false, vertical: true)
         case .listItem(let s, let ordered, let index):
             HStack(alignment: .top, spacing: 8) {
                 Text(ordered ? "\(index)." : "•")
-                    .font(.body).foregroundStyle(.secondary)
+                    .font(ReadingFont.body(scale: fontScale))
+                    .foregroundStyle(.secondary)
                     .frame(minWidth: 18, alignment: .trailing)
-                Text(s).font(.body).lineSpacing(5)
+                Text(s).font(ReadingFont.body(scale: fontScale))
+                    .lineSpacing(5 * fontScale)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .code(let s):
             ScrollView(.horizontal, showsIndicators: false) {
                 Text(s)
-                    .font(.system(.footnote, design: .monospaced))
+                    .font(ReadingFont.font(.footnote, scale: fontScale, design: .monospaced))
                     .padding(12)
             }
             .background(Color.secondary.opacity(0.12),
@@ -551,7 +576,7 @@ struct RichTextView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "link")
                         .foregroundStyle(Theme.accent)
-                    Text(title).font(.subheadline)
+                    Text(title).font(ReadingFont.font(.subheadline, scale: fontScale))
                         .multilineTextAlignment(.leading)
                     Spacer()
                     Image(systemName: "chevron.right")

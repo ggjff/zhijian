@@ -82,3 +82,28 @@ enum Route: Hashable {
     case pin(id: String, content: String?, author: Author?)
     case comments(resource: String, id: String, count: Int)
 }
+
+/// 阅读字号：设置「正文字号」缩放系数（小 0.9 / 标准 1.0 / 大 1.12 / 特大 1.25），
+/// 作用于回答/文章正文与评论，信息流卡片不缩放。
+/// 以系统 Dynamic Type 的 textStyle 字号为基准乘系数，保留系统字号偏好。
+enum ReadingFont {
+    static let scaleKey = "fontScale"
+
+    /// 当前存储的系数；未设置（0）按标准 1.0。供解析器在 init 时取初值。
+    static var storedScale: Double {
+        let v = UserDefaults.standard.double(forKey: scaleKey)
+        return v > 0 ? v : 1.0
+    }
+
+    static func font(_ style: UIFont.TextStyle, scale: Double,
+                     weight: Font.Weight = .regular,
+                     design: Font.Design = .default) -> Font {
+        let base = UIFont.preferredFont(forTextStyle: style).pointSize
+        return .system(size: base * CGFloat(scale),
+                       weight: weight, design: design)
+    }
+
+    static func body(scale: Double) -> Font {
+        font(.body, scale: scale)
+    }
+}

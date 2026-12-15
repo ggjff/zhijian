@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 详情页正文底部操作行：赞同 / 收藏 / 评论（随正文滚动，位于内容末尾）
 struct DetailActionBar: View {
@@ -379,6 +380,9 @@ struct AnswerPageView: View {
     @State private var answer: Answer?
     @State private var error: String?
     @State private var collected = false
+    /// 浮动菜单里的赞同状态（回答页底部栏不显示点赞，状态只供菜单用）
+    @State private var voted = false
+    @State private var voteCount = 0
     /// 设置开关：回答卡片视图（默认关，保持原样）。开时正文进圆角卡片。
     @AppStorage("answerCardView") private var answerCardView = false
     @State private var lastScrollDistance: CGFloat = 0
@@ -490,6 +494,12 @@ struct AnswerPageView: View {
                         onPullPrevious?()
                     }
                 }
+                .overlay(alignment: .bottomTrailing) {
+                    // 只在当前页显示，避免上下切换过渡时两页按钮重叠
+                    if isCurrent {
+                        floatingActions(answer)
+                    }
+                }
             } else if let error {
                 ErrorView(message: error) { Task { await load() } }
             } else {
@@ -514,11 +524,102 @@ struct AnswerPageView: View {
             let a = try await session.api.answer(id: answerID)
             answer = a
             collected = a.isCollected
+            voted = (a.relationship?.voting ?? 0) > 0
+            voteCount = a.voteupCount
             onLoaded?(a)
             if isCurrent { recordHistory() }
         } catch {
             self.error = (error as? APIError)?.errorDescription
                 ?? error.localizedDescription
+        }
+    }
+
+    /// 右下角浮动胶囊：评论 + 更多菜单（赞同/收藏/复制链接/分享），
+    /// 两个按钮合在一个椭圆容器里，中间竖分隔线。
+    /// 与右边缘可拖动的下滑按钮错开：贴右下角，底部留 24。
+    private func floatingActions(_ answer: Answer) -> some View {
+        HStack(spacing: 0) {
+            Button {
+                push(.comments(resource: "answers", id: answerID,
+                               count: answer.commentCount))
+            } label: {
+                floatingIcon("text.bubble")
+            }
+            .accessibilityLabel("评论")
+            Divider()
+                .frame(height: 24)
+            Menu {
+                Button {
+                    Task { await toggleVote() }
+                } label: {
+                    Label(voted ? "已赞同 \(Format.count(voteCount))"
+                                : "赞同 \(Format.count(voteCount))",
+                          systemImage: voted ? "arrowtriangle.up.fill"
+                                             : "arrowtriangle.up")
+                }
+                Button {
+                    Task { await collect() }
+                } label: {
+                    Label(collected ? "已收藏" : "收藏",
+                          systemImage: collected ? "star.fill" : "star")
+                }
+                Button {
+                    UIPasteboard.general.string = answerURL(answer)
+                    session.showToast("链接已复制")
+                } label: {
+                    Label("复制链接", systemImage: "doc.on.doc")
+                }
+                if let url = URL(string: answerURL(answer)) {
+                    ShareLink(item: url,
+                              subject: Text(shareTitle(answer)),
+                              message: Text(shareTitle(answer))) {
+                        Label("分享", systemImage: "square.and.arrow.up")
+                    }
+                }
+            } label: {
+                floatingIcon("ellipsis")
+            }
+            .accessibilityLabel("更多")
+        }
+        .background(.ultraThinMaterial, in: Capsule())
+        .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+        .padding(.trailing, 16)
+        .padding(.bottom, 24)
+    }
+
+    private func floatingIcon(_ systemName: String) -> some View {
+        Image(systemName: systemName)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(.primary)
+            .frame(width: 44, height: 48)
+            .contentShape(Rectangle())
+    }
+
+    private func answerURL(_ answer: Answer) -> String {
+        if let qid = answer.question?.id, !qid.isEmpty {
+            return "https://www.zhihu.com/question/\(qid)/answer/\(answerID)"
+        }
+        return "https://www.zhihu.com/answer/\(answerID)"
+    }
+
+    private func shareTitle(_ answer: Answer) -> String {
+        if let title = answer.question?.title, !title.isEmpty {
+            return title
+        }
+        return "知乎回答"
+    }
+
+    private func toggleVote() async {
+        guard session.requireLogin() else { return }
+        let target = !voted
+        voted = target
+        voteCount += target ? 1 : -1
+        do {
+            try await session.api.voteAnswer(id: answerID, up: target)
+        } catch {
+            voted = !target
+            voteCount += target ? -1 : 1
+            session.showToast("操作失败")
         }
     }
 

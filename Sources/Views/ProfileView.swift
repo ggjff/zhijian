@@ -266,6 +266,8 @@ struct MeView: View {
     private var recordBrowseHistory = true
     /// 设置开关：回答卡片视图（默认关）。
     @AppStorage("answerCardView") private var answerCardView = false
+    /// 设置：正文字号系数（小 0.9 / 标准 1.0 / 大 1.12 / 特大 1.25）。
+    @AppStorage(ReadingFont.scaleKey) private var fontScale = 1.0
     @State private var cacheSize: Int64?
     @State private var showClearCacheConfirm = false
     @State private var clearingCache = false
@@ -377,6 +379,15 @@ struct MeView: View {
                     Text("浅色").tag("light")
                     Text("深色").tag("dark")
                 }
+                Picker("正文字号", selection: $fontScale) {
+                    Text("小").tag(0.9)
+                    Text("标准").tag(1.0)
+                    Text("大").tag(1.12)
+                    Text("特大").tag(1.25)
+                }
+                Text("知简正文字号预览，回答与评论按此大小显示。")
+                    .font(ReadingFont.body(scale: fontScale))
+                    .foregroundStyle(.secondary)
                 Toggle("回答卡片视图", isOn: $answerCardView)
                     .tint(Theme.accent)
                 Toggle("记录浏览历史", isOn: $recordBrowseHistory)

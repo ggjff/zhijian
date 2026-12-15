@@ -131,10 +131,8 @@ struct CommentRow: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Text(RichTextParser.inline(comment.content))
-                .font(.body)
-                .lineSpacing(4)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            CommentContentView(html: comment.content, baseStyle: .body,
+                               lineSpacing: 4)
             HStack(spacing: 18) {
                 Button {
                     Task { await toggleLike() }
@@ -226,11 +224,129 @@ struct ChildCommentRow: View {
                         .font(.caption2).foregroundStyle(.secondary)
                 }
             }
-            Text(RichTextParser.inline(comment.content))
-                .font(.subheadline)
-                .lineSpacing(3)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            CommentContentView(html: comment.content, baseStyle: .subheadline,
+                               lineSpacing: 3)
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// 评论正文：按块渲染，图片单独成块展示（此前 inline 解析把 img 剥掉）。
+/// 表情/贴纸小图限高 28，普通图片限高 220、圆角 8，点按全屏看图。
+/// 解析在 init 做一次，不随每次 render 重复解析。
+struct CommentContentView: View {
+    let html: String
+    let baseStyle: UIFont.TextStyle
+    let lineSpacing: CGFloat
+    @State private var blocks: [RichBlock]
+    @Environment(\.pushRoute) private var push
+    @State private var viewerImage: String?
+    /// 设置「正文字号」系数；变化时重新解析。
+    @AppStorage(ReadingFont.scaleKey) private var fontScale = 1.0
+
+    init(html: String, baseStyle: UIFont.TextStyle, lineSpacing: CGFloat) {
+        self.html = html
+        self.baseStyle = baseStyle
+        self.lineSpacing = lineSpacing
+        _blocks = State(initialValue: RichTextParser.parse(
+            html, fontScale: ReadingFont.storedScale, baseStyle: baseStyle))
+    }
+
+    private var font: Font {
+        ReadingFont.font(baseStyle, scale: fontScale)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+                blockView(block)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.openURL, OpenURLAction { url in
+            LinkOpener(push: push).open(url)
+            return .handled
+        })
+        .fullScreenCover(item: Binding(
+            get: { viewerImage.map { ImageItem(url: $0) } },
+            set: { viewerImage = $0?.url }
+        )) { item in
+            ImageViewer(url: item.url)
+        }
+        .onChange(of: fontScale) { _, newScale in
+            blocks = RichTextParser.parse(html, fontScale: newScale,
+                                          baseStyle: baseStyle)
+        }
+    }
+
+    @ViewBuilder
+    private func blockView(_ block: RichBlock) -> some View {
+        switch block {
+        case .paragraph(let s), .heading(let s, _), .quote(let s):
+            Text(s).font(font).lineSpacing(lineSpacing * fontScale)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        case .listItem(let s, let ordered, let index):
+            HStack(alignment: .top, spacing: 6) {
+                Text(ordered ? "\(index)." : "•")
+                    .font(font).foregroundStyle(.secondary)
+                Text(s).font(font).lineSpacing(lineSpacing * fontScale)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        case .code(let s):
+            Text(s).font(ReadingFont.font(.footnote, scale: fontScale, design: .monospaced))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        case .image(let url, _):
+            commentImage(url)
+        case .divider:
+            Divider()
+        case .linkCard(let title, let url):
+            Button {
+                if let u = URL(string: url) {
+                    LinkOpener(push: push).open(u)
+                }
+            } label: {
+                Label(title, systemImage: "link")
+                    .font(font).foregroundStyle(Theme.accent)
+                    .multilineTextAlignment(.leading)
+            }
+            .buttonStyle(.borderless)
+        }
+    }
+
+    @ViewBuilder
+    private func commentImage(_ url: String) -> some View {
+        let lower = url.lowercased()
+        let isEmoji = lower.contains("emoji") || lower.contains("sticker")
+            || lower.contains("emoticon")
+        Button {
+            viewerImage = url
+        } label: {
+            if let u = URL(string: url) {
+                AsyncImage(url: u) { phase in
+                    switch phase {
+                    case .success(let image):
+                        if isEmoji {
+                            image.resizable().scaledToFit()
+                                .frame(height: 28)
+                        } else {
+                            image.resizable().scaledToFit()
+                                .frame(maxWidth: 280, maxHeight: 220,
+                                       alignment: .leading)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                    case .failure:
+                        Image(systemName: "photo.badge.exclamationmark")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 60, height: 44)
+                            .background(Color.secondary.opacity(0.12),
+                                        in: RoundedRectangle(cornerRadius: 8))
+                    default:
+                        ProgressView()
+                            .frame(width: 60, height: 44)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.borderless)
     }
 }
