@@ -73,6 +73,7 @@ struct AnswerDetailView: View {
     var questionTitle: String?
     var context: AnswerContext?
     @Environment(SessionStore.self) private var session
+    @Environment(\.pushRoute) private var push
     @State private var ids: [String]
     @State private var index: Int
     @State private var questionID: String?
@@ -83,6 +84,8 @@ struct AnswerDetailView: View {
     @State private var sequenceReady: Bool
     @State private var loadingMore = false
     @State private var loadedQuestionTitle: String?
+    /// 标题栏折叠状态：刚进入完整显示，上滑看正文后最多两行。
+    @State private var titleCollapsed = false
 
     init(answerID: String, questionTitle: String? = nil,
          context: AnswerContext? = nil) {
@@ -125,8 +128,11 @@ struct AnswerDetailView: View {
             ForEach(Array(ids.enumerated()), id: \.element) { i, id in
                 AnswerPageView(
                     answerID: id,
-                    questionTitle: questionTitle,
                     isNear: abs(i - index) <= 1,
+                    isCurrent: i == index,
+                    onScrollDistance: { distance in
+                        updateTitleCollapse(scrollDistance: distance)
+                    },
                     onLoaded: { answer in
                         if let title = answer.question?.title,
                            !title.isEmpty {
@@ -142,8 +148,32 @@ struct AnswerDetailView: View {
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .navigationTitle(navTitle)
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            // 标题只在顶部标题栏显示，正文不再重复；
+            // 刚进入完整显示，上滑后折叠为最多两行。点标题进问题页。
+            Button {
+                if let questionID, !questionID.isEmpty {
+                    push(.question(id: questionID))
+                }
+            } label: {
+                Text(navTitle)
+                    .font(titleCollapsed
+                          ? .subheadline.weight(.semibold)
+                          : .title3.bold())
+                    .lineLimit(titleCollapsed ? 2 : nil)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, titleCollapsed ? 8 : 10)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .background(.bar)
+            .overlay(alignment: .bottom) { Divider() }
+        }
+        .animation(.easeInOut(duration: 0.2), value: titleCollapsed)
         .toolbar {
             if ids.count > 1 {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -162,6 +192,16 @@ struct AnswerDetailView: View {
             if newIndex >= ids.count - 3 {
                 Task { await loadMore() }
             }
+        }
+    }
+
+    /// 上滑一段距离后折叠标题，回到顶部再展开完整标题。
+    /// 展开/折叠阈值拉开，避免标题栏高度变化时来回跳。
+    private func updateTitleCollapse(scrollDistance: CGFloat) {
+        if scrollDistance > 56, !titleCollapsed {
+            titleCollapsed = true
+        } else if scrollDistance < 6, titleCollapsed {
+            titleCollapsed = false
         }
     }
 
@@ -236,9 +276,11 @@ struct AnswerDetailView: View {
 /// 单个回答页（分页容器中的一页），状态独立。
 struct AnswerPageView: View {
     let answerID: String
-    var questionTitle: String?
     /// 是否在当前页 ±1 范围内；范围外不发请求，避免一次拉太多
     var isNear: Bool = true
+    /// 是否为当前页；只有当前页的滚动位置驱动标题栏折叠
+    var isCurrent: Bool = true
+    var onScrollDistance: ((CGFloat) -> Void)?
     var onLoaded: ((Answer) -> Void)?
     @Environment(SessionStore.self) private var session
     @Environment(\.pushRoute) private var push
@@ -247,25 +289,14 @@ struct AnswerPageView: View {
     @State private var voted = false
     @State private var collected = false
     @State private var voteCount = 0
+    @State private var lastScrollDistance: CGFloat = 0
 
     var body: some View {
         Group {
             if let answer {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        if let q = answer.question {
-                            Button {
-                                push(.question(id: q.id))
-                            } label: {
-                                Text(q.title)
-                                    .font(.title3.bold())
-                                    .multilineTextAlignment(.leading)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .buttonStyle(.plain)
-                        } else if let questionTitle {
-                            Text(questionTitle).font(.title3.bold())
-                        }
+                        // 问题标题只在顶部标题栏显示，正文不再重复
                         AuthorHeader(author: answer.author, time: answer.createdTime)
                         RichTextView(html: answer.content) { url in
                             LinkOpener(push: push).open(url)
@@ -287,10 +318,25 @@ struct AnswerPageView: View {
                     }
                     .padding(16)
                 }
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    // 距顶部的滚动距离：停在顶部时为 0
+                    geometry.contentOffset.y + geometry.contentInsets.top
+                } action: { _, distance in
+                    lastScrollDistance = distance
+                    if isCurrent {
+                        onScrollDistance?(distance)
+                    }
+                }
             } else if let error {
                 ErrorView(message: error) { Task { await load() } }
             } else {
                 LoadingView()
+            }
+        }
+        .onChange(of: isCurrent) { _, current in
+            // 左右滑到这一页时，按它自己的滚动位置决定标题展开/折叠
+            if current {
+                onScrollDistance?(lastScrollDistance)
             }
         }
         .task(id: isNear) {
