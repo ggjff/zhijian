@@ -234,6 +234,7 @@ struct FeedCardRow: View {
                 // 计数 fixedSize 不换行，超长名字才尾部截断兜底
                 .layoutPriority(1)
             }
+            Spacer(minLength: 8)
             if let hot = card.hotValue, !hot.isEmpty {
                 Label(hot, systemImage: "flame")
                     .lineLimit(1)
