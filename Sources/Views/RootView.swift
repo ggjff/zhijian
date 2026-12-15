@@ -2,16 +2,20 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(SessionStore.self) private var session
+    @State private var selectedTab = 0
 
     var body: some View {
         @Bindable var session = session
-        TabView {
+        TabView(selection: $selectedTab) {
             TabStack { HomeView() }
                 .tabItem { Label("首页", systemImage: "house") }
-            TabStack { SearchView() }
+                .tag(0)
+            TabStack { SearchView(isActive: selectedTab == 1) }
                 .tabItem { Label("搜索", systemImage: "magnifyingglass") }
+                .tag(1)
             TabStack { MeView() }
                 .tabItem { Label("我的", systemImage: "person") }
+                .tag(2)
         }
         .sheet(isPresented: $session.showLogin) {
             LoginView()

@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct SearchView: View {
+    /// 是否为当前选中 Tab；切走时清空，避免回来看到上次结果。
+    var isActive: Bool = true
+
     @Environment(SessionStore.self) private var session
     @Environment(\.pushRoute) private var push
     @State private var query = ""
@@ -10,6 +13,8 @@ struct SearchView: View {
     @State private var loading = false
     @State private var searched = false
     @State private var error: String?
+    /// 搜索代次：清空/新搜索时递增，丢弃已过期的在途响应。
+    @State private var searchGeneration = 0
 
     var body: some View {
         Group {
@@ -46,17 +51,53 @@ struct SearchView: View {
         .onSubmit(of: .search) {
             Task { await search(first: true) }
         }
+        .onChange(of: query) { _, newValue in
+            // 清空输入（包括点搜索框的取消/清除）即清掉结果，回到初始状态。
+            if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
+                reset()
+            }
+        }
+        .onChange(of: isActive) { _, active in
+            // 切走 Tab 就重置，下次进来是干净的搜索页；
+            // 从结果 push 进详情不切 Tab，不受影响，返回时结果还在。
+            if !active {
+                reset()
+            }
+        }
+    }
+
+    private func reset() {
+        searchGeneration += 1
+        if !query.isEmpty { query = "" }
+        items = []
+        offset = 0
+        isEnd = true
+        loading = false
+        searched = false
+        error = nil
     }
 
     private func search(first: Bool) async {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty, !loading else { return }
         if !first, isEnd { return }
+        if first {
+            // 新搜索立刻清掉旧结果，加载中只显示 loading，不闪上次结果。
+            searchGeneration += 1
+            items = []
+            offset = 0
+            isEnd = true
+            searched = false
+            error = nil
+        }
+        let generation = searchGeneration
         loading = true
-        defer { loading = false }
         do {
             let page = try await session.api.search(
                 query: q, offset: first ? 0 : offset)
+            // 期间被清空/切 Tab/发起了新搜索，丢弃过期响应。
+            guard generation == searchGeneration else { return }
+            loading = false
             let objects = page.data.filter { $0.object != nil }
             if first {
                 items = objects
@@ -70,6 +111,8 @@ struct SearchView: View {
             searched = true
             error = nil
         } catch {
+            guard generation == searchGeneration else { return }
+            loading = false
             if items.isEmpty {
                 self.error = (error as? APIError)?.errorDescription
                     ?? error.localizedDescription
