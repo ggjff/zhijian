@@ -244,6 +244,8 @@ struct MeView: View {
     @AppStorage("showSearchHistory") private var showSearchHistory = true
     /// 设置开关：显示热榜（默认开）。关时首页只剩推荐/关注。
     @AppStorage("showHotList") private var showHotList = true
+    /// 缓存上限（MB，0 不限制），超过自动清理。
+    @AppStorage(CacheManager.limitKey) private var cacheLimitMB = 500
     @State private var cacheSize: Int64?
     @State private var showClearCacheConfirm = false
     @State private var clearingCache = false
@@ -346,6 +348,22 @@ struct MeView: View {
                     .tint(Theme.accent)
                 Toggle("显示搜索历史", isOn: $showSearchHistory)
                     .tint(Theme.accent)
+                Picker("缓存上限", selection: $cacheLimitMB) {
+                    Text("100 MB").tag(100)
+                    Text("200 MB").tag(200)
+                    Text("500 MB").tag(500)
+                    Text("1 GB").tag(1024)
+                    Text("2 GB").tag(2048)
+                    Text("不限制").tag(0)
+                }
+                .onChange(of: cacheLimitMB) { _, _ in
+                    Task {
+                        await CacheManager.enforceLimit(api: session.api)
+                        cacheSize = await Task.detached {
+                            CacheManager.totalSize()
+                        }.value
+                    }
+                }
                 Button {
                     showClearCacheConfirm = true
                 } label: {
@@ -364,10 +382,11 @@ struct MeView: View {
                 .disabled(clearingCache)
             }
             Section {
-                LabeledContent("版本", value: "0.1.0")
-                LabeledContent("协议", value: "GPL-3.0")
-            } footer: {
-                Text("知简是第三方开源客户端，与知乎官方无关。接口逻辑参考 huamurui/zhihu-minus-minus。")
+                NavigationLink {
+                    AboutView()
+                } label: {
+                    Text("关于")
+                }
             }
             // 退出登录放最下边，避免在收藏夹附近误触
             if session.isLoggedIn {
@@ -445,5 +464,28 @@ struct MeView: View {
         }.value
         clearingCache = false
         session.showToast("已清除缓存（释放 \(CacheManager.format(freed))）")
+    }
+}
+
+/// 关于：版本（读 App 实际版本号）、协议与声明。
+struct AboutView: View {
+    private var versionText: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "0.1.0"
+        let build = info?["CFBundleVersion"] as? String ?? ""
+        return build.isEmpty ? version : "\(version) (\(build))"
+    }
+
+    var body: some View {
+        List {
+            Section {
+                LabeledContent("版本", value: versionText)
+                LabeledContent("协议", value: "GPL-3.0")
+            } footer: {
+                Text("知简是第三方开源客户端，与知乎官方无关。接口逻辑参考 huamurui/zhihu-minus-minus。")
+            }
+        }
+        .navigationTitle("关于")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

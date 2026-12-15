@@ -30,6 +30,8 @@ targets:
       properties:
         CFBundleDisplayName: 知简
         CFBundleName: Zhijian
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchStoryboardName: ""
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

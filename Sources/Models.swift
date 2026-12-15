@@ -233,9 +233,18 @@ struct Answer: Decodable, Sendable, Identifiable {
     var relationship: Relationship?
     var thumbnail: String?
     var ipInfo: String?
+    /// 收藏状态在不同接口可能出现在顶层 / relationship / virtuals
+    var topFavorited: Bool = false
+    var virtuals: Relationship?
+    var isCollected: Bool {
+        topFavorited || relationship?.isFavorited == true
+            || virtuals?.isFavorited == true
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, question, author, content, excerpt, relationship, thumbnail
+        case virtuals
+        case topFavorited = "is_favorited"
         case voteupCount = "voteup_count"
         case commentCount = "comment_count"
         case favlistsCount = "favlists_count"
@@ -259,6 +268,8 @@ struct Answer: Decodable, Sendable, Identifiable {
         relationship = try? c.decodeIfPresent(Relationship.self, forKey: .relationship)
         thumbnail = c.string(.thumbnail)
         ipInfo = c.string(.ipInfo)
+        topFavorited = c.flexBool(.topFavorited) ?? false
+        virtuals = try? c.decodeIfPresent(Relationship.self, forKey: .virtuals)
     }
 }
 
@@ -275,9 +286,17 @@ struct Article: Decodable, Sendable, Identifiable {
     var updated: Int = 0
     var relationship: Relationship?
     var imageURL: String?
+    var topFavorited: Bool = false
+    var virtuals: Relationship?
+    var isCollected: Bool {
+        topFavorited || relationship?.isFavorited == true
+            || virtuals?.isFavorited == true
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, title, content, excerpt, author, relationship, created, updated
+        case virtuals
+        case topFavorited = "is_favorited"
         case voteupCount = "voteup_count"
         case commentCount = "comment_count"
         case favlistsCount = "favlists_count"
@@ -298,6 +317,8 @@ struct Article: Decodable, Sendable, Identifiable {
         updated = c.flexInt(.updated) ?? 0
         relationship = try? c.decodeIfPresent(Relationship.self, forKey: .relationship)
         imageURL = c.string(.imageURL)
+        topFavorited = c.flexBool(.topFavorited) ?? false
+        virtuals = try? c.decodeIfPresent(Relationship.self, forKey: .virtuals)
     }
 }
 

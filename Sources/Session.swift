@@ -302,6 +302,21 @@ enum FeedSnapshotStore {
 /// 只清缓存：URLCache（接口 + AsyncImage 图片）、Library/Caches、
 /// 临时目录、信息流快照。不动登录 Cookie/Keychain、搜索历史和设置。
 enum CacheManager {
+    /// 缓存上限（MB，设置页可调；0 表示不限制），默认 500MB。
+    static let limitKey = "cacheLimitMB"
+    static var limitBytes: Int64 {
+        let mb = UserDefaults.standard.object(forKey: limitKey) as? Int
+            ?? 500
+        return Int64(mb) * 1024 * 1024
+    }
+
+    /// 超过上限自动清理（启动时和改上限时检查）。
+    static func enforceLimit(api: APIClient) async {
+        let limit = limitBytes
+        guard limit > 0, totalSize() > limit else { return }
+        await clear(api: api)
+    }
+
     static func directorySize(_ url: URL) -> Int64 {
         let fm = FileManager.default
         guard let enumerator = fm.enumerator(

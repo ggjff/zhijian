@@ -40,6 +40,10 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: session.toast)
+        .task {
+            // 缓存超过上限自动清理
+            await CacheManager.enforceLimit(api: session.api)
+        }
     }
 }
 

@@ -30,7 +30,8 @@ struct DetailActionBar: View {
                 .foregroundStyle(voted ? Theme.accent : .primary)
             }
             Button(action: onCollect) {
-                Label("收藏", systemImage: collected ? "star.fill" : "star")
+                Label(collected ? "已收藏" : "收藏",
+                      systemImage: collected ? "star.fill" : "star")
             }
             .foregroundStyle(collected ? Color.orange : .primary)
             Spacer()
@@ -98,6 +99,11 @@ struct AnswerDetailView: View {
     @State private var loadedQuestionTitle: String?
     /// 标题栏折叠状态：刚进入完整显示，上滑看正文后最多两行。
     @State private var titleCollapsed = false
+    /// 上下切换回答的方向：1 下一个（自下而上），-1 上一个。
+    @State private var switchDirection = 1
+    /// 边缘下滑按钮的纵向位置（0~1，可拖到屏幕边缘任意位置，记住位置）。
+    @AppStorage("nextAnswerButtonY") private var nextButtonY = 0.75
+    @State private var nextButtonDragY: CGFloat?
 
     init(answerID: String, questionTitle: String? = nil,
          context: AnswerContext? = nil) {
@@ -139,36 +145,60 @@ struct AnswerDetailView: View {
         VStack(spacing: 0) {
             header
             Divider()
-            TabView(selection: $index) {
-            ForEach(Array(ids.enumerated()), id: \.element) { i, id in
+            // 上下滑动切换回答：正文滚到底继续上滑看下一个，
+            // 滚到顶继续下拉看上一个（见 AnswerPageView 边缘检测）。
+            GeometryReader { geo in
+            ZStack {
                 AnswerPageView(
-                    answerID: id,
+                    answerID: ids[index],
                     pageText: ids.count > 1
-                        ? (total > 0 ? "\(i + 1) / \(total)"
-                                     : "第 \(i + 1) 个回答")
+                        ? (total > 0 ? "\(index + 1) / \(total)"
+                                     : "第 \(index + 1) 个回答")
                         : nil,
-                    isNear: abs(i - index) <= 1,
-                    isCurrent: i == index,
                     onScrollDistance: { distance in
                         updateTitleCollapse(scrollDistance: distance)
                     },
+                    onPullNext: { goNext() },
+                    onPullPrevious: { goPrevious() },
                     onLoaded: { answer in
                         if let title = answer.question?.title,
                            !title.isEmpty {
                             loadedQuestionTitle = title
                         }
-                        if id == answerID, questionID == nil,
+                        if ids[index] == answerID, questionID == nil,
                            let qid = answer.question?.id, !qid.isEmpty {
                             questionID = qid
                             Task { await prepareSequence() }
                         }
                     })
-                    .tag(i)
+                    .id(ids[index])
+                    .transition(.move(
+                        edge: switchDirection > 0 ? .bottom : .top)
+                        .combined(with: .opacity))
+                // 屏幕右边缘下滑按钮：点按看下一个回答，长回答不用滑到底；
+                // 可上下拖到边缘任意位置，位置记住。
+                if index < ids.count - 1 || !isEnd {
+                    nextAnswerButton(containerHeight: geo.size.height)
+                        .position(
+                            x: geo.size.width - 34,
+                            y: nextButtonDragY
+                                ?? (40 + CGFloat(nextButtonY)
+                                    * max(0, geo.size.height - 80)))
+                }
             }
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
         }
         .animation(.easeInOut(duration: 0.2), value: titleCollapsed)
+        // 左边缘向右滑返回（顶部栏不再放返回按钮）
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24)
+                .onEnded { value in
+                    if value.startLocation.x < 28,
+                       value.translation.width > 70,
+                       abs(value.translation.height) < 60 {
+                        dismiss()
+                    }
+                })
         .toolbarVisibility(.hidden, for: .navigationBar)
         .toolbarVisibility(.hidden, for: .tabBar)
         .task { await prepareSequence() }
@@ -179,21 +209,11 @@ struct AnswerDetailView: View {
         }
     }
 
-    /// 自绘顶部栏：返回按钮与问题标题第一行同排，标题可多行向下展开，
+    /// 自绘顶部栏：只显示问题标题（返回靠左边缘右滑），标题可多行向下展开，
     /// 不用系统导航栏 principal（多行会溢出导航栏、压到状态栏）。
     /// 刚进入完整显示，上滑看正文后折叠为最多两行，点标题进问题页。
     private var header: some View {
         HStack(alignment: .top, spacing: 2) {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "chevron.left")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 32, height: 32)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
             Button {
                 if let questionID, !questionID.isEmpty {
                     push(.question(id: questionID))
@@ -208,14 +228,74 @@ struct AnswerDetailView: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 5)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .background(.bar)
+    }
+
+    /// 下一个回答；已到已加载末尾且还有更多时先加载再切。
+    private func goNext() {
+        if index < ids.count - 1 {
+            switchDirection = 1
+            titleCollapsed = false
+            withAnimation(.easeInOut(duration: 0.25)) { index += 1 }
+        } else if !isEnd {
+            Task {
+                await loadMore()
+                if index < ids.count - 1 {
+                    switchDirection = 1
+                    titleCollapsed = false
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        index += 1
+                    }
+                }
+            }
+        }
+    }
+
+    /// 上一个回答。
+    private func goPrevious() {
+        guard index > 0 else { return }
+        switchDirection = -1
+        titleCollapsed = false
+        withAnimation(.easeInOut(duration: 0.25)) { index -= 1 }
+    }
+
+    /// 边缘下滑按钮：点按下一个回答，上下拖动改变位置。
+    private func nextAnswerButton(containerHeight: CGFloat) -> some View {
+        Image(systemName: "chevron.down")
+            .font(.body.weight(.semibold))
+            .foregroundStyle(.white)
+            .frame(width: 44, height: 44)
+            .background(Theme.accent.opacity(0.9), in: Circle())
+            .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+            .contentShape(Circle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if abs(value.translation.height) > 6 {
+                            let base = 40 + CGFloat(nextButtonY)
+                                * max(0, containerHeight - 80)
+                            nextButtonDragY = min(
+                                max(40, base + value.translation.height),
+                                max(40, containerHeight - 40))
+                        }
+                    }
+                    .onEnded { value in
+                        if abs(value.translation.height) <= 6,
+                           abs(value.translation.width) <= 6 {
+                            goNext()
+                        } else if let y = nextButtonDragY {
+                            let range = max(1, containerHeight - 80)
+                            nextButtonY = Double(
+                                min(max(0, (y - 40) / range), 1))
+                        }
+                        nextButtonDragY = nil
+                    })
     }
 
     /// 上滑一段距离后折叠标题，回到顶部再展开完整标题。
@@ -306,6 +386,9 @@ struct AnswerPageView: View {
     /// 是否为当前页；只有当前页的滚动位置驱动标题栏折叠
     var isCurrent: Bool = true
     var onScrollDistance: ((CGFloat) -> Void)?
+    /// 正文滚到底继续上滑 / 滚到顶继续下拉，切换上/下一个回答
+    var onPullNext: (() -> Void)?
+    var onPullPrevious: (() -> Void)?
     var onLoaded: ((Answer) -> Void)?
     @Environment(SessionStore.self) private var session
     @Environment(\.pushRoute) private var push
@@ -313,6 +396,13 @@ struct AnswerPageView: View {
     @State private var error: String?
     @State private var collected = false
     @State private var lastScrollDistance: CGFloat = 0
+    @State private var edgeTriggered = false
+
+    private struct ScrollEdge: Equatable {
+        var distance: CGFloat = 0
+        var topPull: CGFloat = 0
+        var bottomPull: CGFloat = 0
+    }
 
     var body: some View {
         Group {
@@ -339,16 +429,41 @@ struct AnswerPageView: View {
                                                id: answerID,
                                                count: answer.commentCount))
                             })
+                        if pageText != nil {
+                            Text("继续上滑看下一个回答 · 顶部下拉看上一个")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 8)
+                        }
                     }
                     .padding(16)
                 }
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                .scrollBounceBehavior(.always)
+                .onScrollGeometryChange(for: ScrollEdge.self) { geometry in
                     // 距顶部的滚动距离：停在顶部时为 0
-                    geometry.contentOffset.y + geometry.contentInsets.top
-                } action: { _, distance in
-                    lastScrollDistance = distance
+                    let distance = geometry.contentOffset.y
+                        + geometry.contentInsets.top
+                    let maxDistance = max(
+                        0, geometry.contentSize.height
+                            - geometry.containerSize.height)
+                    return ScrollEdge(
+                        distance: distance,
+                        topPull: max(0, -distance),
+                        bottomPull: max(0, distance - maxDistance))
+                } action: { _, edge in
+                    lastScrollDistance = edge.distance
                     if isCurrent {
-                        onScrollDistance?(distance)
+                        onScrollDistance?(edge.distance)
+                    }
+                    if edge.topPull < 10, edge.bottomPull < 10 {
+                        edgeTriggered = false
+                    } else if !edgeTriggered, edge.bottomPull > 90 {
+                        edgeTriggered = true
+                        onPullNext?()
+                    } else if !edgeTriggered, edge.topPull > 90 {
+                        edgeTriggered = true
+                        onPullPrevious?()
                     }
                 }
             } else if let error {
@@ -373,7 +488,7 @@ struct AnswerPageView: View {
         do {
             let a = try await session.api.answer(id: answerID)
             answer = a
-            collected = a.relationship?.isFavorited ?? false
+            collected = a.isCollected
             onLoaded?(a)
         } catch {
             self.error = (error as? APIError)?.errorDescription
@@ -452,7 +567,7 @@ struct ArticleDetailView: View {
             let a = try await session.api.article(id: articleID)
             article = a
             voted = (a.relationship?.voting ?? 0) > 0
-            collected = a.relationship?.isFavorited ?? false
+            collected = a.isCollected
             voteCount = a.voteupCount
         } catch {
             self.error = (error as? APIError)?.errorDescription
