@@ -2,8 +2,14 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(SessionStore.self) private var session
+    /// 设置开关：显示热榜（默认开）。关时分段只剩推荐/关注。
+    @AppStorage("showHotList") private var showHotList = true
     @State private var tab: APIClient.FeedTab = .recommend
     @State private var feeds: [APIClient.FeedTab: FeedState] = [:]
+
+    private var visibleTabs: [APIClient.FeedTab] {
+        APIClient.FeedTab.allCases.filter { showHotList || $0 != .hot }
+    }
 
     struct FeedState {
         var cards: [FeedCard] = []
@@ -19,7 +25,7 @@ struct HomeView: View {
     var body: some View {
         VStack(spacing: 0) {
             Picker("频道", selection: $tab) {
-                ForEach(APIClient.FeedTab.allCases, id: \.self) { t in
+                ForEach(visibleTabs, id: \.self) { t in
                     Text(t.rawValue).tag(t)
                 }
             }
@@ -39,6 +45,12 @@ struct HomeView: View {
         .onChange(of: session.state) { _, _ in
             // 登录态变化后刷新当前频道
             Task { await refresh(tab) }
+        }
+        .onChange(of: showHotList) { _, show in
+            // 关掉热榜时若正停在热榜，回退到推荐
+            if !show && tab == .hot {
+                tab = .recommend
+            }
         }
     }
 

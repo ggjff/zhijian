@@ -286,4 +286,75 @@ enum FeedSnapshotStore {
         try? FileManager.default.removeItem(
             at: dir.appendingPathComponent("feed-snapshots", isDirectory: true))
     }
+
+    /// 快照目录占用（字节），供清除缓存统计。
+    static func diskUsage() -> Int64 {
+        guard let dir = FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask).first
+        else { return 0 }
+        return CacheManager.directorySize(
+            dir.appendingPathComponent("feed-snapshots", isDirectory: true))
+    }
+}
+
+// MARK: - 缓存管理（设置页「清除缓存」）
+
+/// 只清缓存：URLCache（接口 + AsyncImage 图片）、Library/Caches、
+/// 临时目录、信息流快照。不动登录 Cookie/Keychain、搜索历史和设置。
+enum CacheManager {
+    static func directorySize(_ url: URL) -> Int64 {
+        let fm = FileManager.default
+        guard let enumerator = fm.enumerator(
+            at: url, includingPropertiesForKeys: [.fileSizeKey],
+            options: [.skipsHiddenFiles]) else { return 0 }
+        var total: Int64 = 0
+        for case let file as URL in enumerator {
+            total += Int64((try? file.resourceValues(
+                forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+        return total
+    }
+
+    private static func cachesDirectory() -> URL? {
+        FileManager.default.urls(for: .cachesDirectory,
+                                 in: .userDomainMask).first
+    }
+
+    /// 当前缓存占用：Caches 目录（含 URLCache 磁盘缓存）+ 临时目录 + 快照。
+    /// URLCache.shared 的磁盘部分也在 Caches 里，不重复计。
+    static func totalSize() -> Int64 {
+        var total = FeedSnapshotStore.diskUsage()
+        if let caches = cachesDirectory() {
+            total += directorySize(caches)
+        }
+        total += directorySize(FileManager.default.temporaryDirectory)
+        return total
+    }
+
+    private static func removeContents(of dir: URL) {
+        let fm = FileManager.default
+        guard let items = try? fm.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: nil) else { return }
+        for item in items {
+            try? fm.removeItem(at: item)
+        }
+    }
+
+    /// 清除全部缓存，返回清除前占用（字节）。
+    @discardableResult
+    static func clear(api: APIClient) async -> Int64 {
+        let before = totalSize()
+        URLCache.shared.removeAllCachedResponses()
+        await api.clearCache()
+        if let caches = cachesDirectory() {
+            removeContents(of: caches)
+        }
+        removeContents(of: FileManager.default.temporaryDirectory)
+        FeedSnapshotStore.clearAll()
+        return before
+    }
+
+    static func format(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
 }

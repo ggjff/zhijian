@@ -86,6 +86,11 @@ actor APIClient {
     }
 
     func setCookie(_ value: String) { cookie = value }
+
+    /// 清除接口 URLCache（内存 + 磁盘），设置页「清除缓存」用。
+    func clearCache() {
+        session.configuration.urlCache?.removeAllCachedResponses()
+    }
     func currentCookie() -> String { cookie }
     var isLoggedIn: Bool { Self.cookieValue(cookie, "z_c0") != nil }
 

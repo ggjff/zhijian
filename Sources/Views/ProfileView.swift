@@ -244,6 +244,11 @@ struct MeView: View {
     @Environment(\.pushRoute) private var push
     /// 设置开关：显示搜索历史（默认开）。
     @AppStorage("showSearchHistory") private var showSearchHistory = true
+    /// 设置开关：显示热榜（默认开）。关时首页只剩推荐/关注。
+    @AppStorage("showHotList") private var showHotList = true
+    @State private var cacheSize: Int64?
+    @State private var showClearCacheConfirm = false
+    @State private var clearingCache = false
 
     var body: some View {
         List {
@@ -302,8 +307,26 @@ struct MeView: View {
                 }
             }
             Section("设置") {
+                Toggle("显示热榜", isOn: $showHotList)
+                    .tint(Theme.accent)
                 Toggle("显示搜索历史", isOn: $showSearchHistory)
                     .tint(Theme.accent)
+                Button {
+                    showClearCacheConfirm = true
+                } label: {
+                    HStack {
+                        Text("清除缓存")
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        if clearingCache {
+                            ProgressView()
+                        } else if let cacheSize {
+                            Text(CacheManager.format(cacheSize))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .disabled(clearingCache)
             }
             Section {
                 LabeledContent("版本", value: "0.1.0")
@@ -313,5 +336,30 @@ struct MeView: View {
             }
         }
         .navigationTitle("我的")
+        .task {
+            cacheSize = await Task.detached {
+                CacheManager.totalSize()
+            }.value
+        }
+        .confirmationDialog("清除缓存？", isPresented: $showClearCacheConfirm,
+                            titleVisibility: .visible) {
+            Button("清除", role: .destructive) {
+                Task { await clearCache() }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("将清除图片、接口和信息流快照缓存，不影响登录状态、搜索历史和设置。")
+        }
+    }
+
+    private func clearCache() async {
+        guard !clearingCache else { return }
+        clearingCache = true
+        let freed = await CacheManager.clear(api: session.api)
+        cacheSize = await Task.detached {
+            CacheManager.totalSize()
+        }.value
+        clearingCache = false
+        session.showToast("已清除缓存（释放 \(CacheManager.format(freed))）")
     }
 }
