@@ -510,7 +510,7 @@ struct RawFeedItem: Decodable, Sendable {
         brief = c.string(.brief)
         if let obj = try? c.decodeIfPresent(PromotionExtra.self,
                                              forKey: .promotionExtra) {
-            promotionExtraIsCard = obj?.isCard ?? false
+            promotionExtraIsCard = obj.isCard
         } else if let str = c.string(.promotionExtra),
                   let data = str.data(using: .utf8),
                   let obj = try? JSONDecoder().decode(PromotionExtra.self,
@@ -650,8 +650,8 @@ struct RawFeedTarget: Decodable, Sendable {
         rawFollowerCount = c.flexInt(.followerCount)
         if let rel = try? c.decodeIfPresent(FilterRelationship.self,
                                              forKey: .relationship) {
-            upvotedByFollowee = !(rel?.upvotedFolloweeIDs?.isEmpty ?? true)
-                || !(rel?.upvotedFollowees?.isEmpty ?? true)
+            upvotedByFollowee = !(rel.upvotedFolloweeIDs?.isEmpty ?? true)
+                || !(rel.upvotedFollowees?.isEmpty ?? true)
         }
         if let s = c.string(.content) {
             contentText = s
