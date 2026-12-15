@@ -1,23 +1,23 @@
 {
   "apps": [
     {
-      "buildVersion": "7",
+      "buildVersion": "8",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.0-build.7/Zhijian.ipa",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.0-build.8/Zhijian.ipa",
       "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 516534,
+      "size": 520043,
       "version": "0.1.0",
-      "versionDate": "2026-12-15T05:30:33Z",
+      "versionDate": "2026-12-15T05:52:00Z",
       "versions": [
         {
           "version": "0.1.0",
-          "buildVersion": "7",
-          "date": "2026-12-15T05:30:33Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.0-build.7/Zhijian.ipa",
-          "size": 516534,
+          "buildVersion": "8",
+          "date": "2026-12-15T05:52:00Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.0-build.8/Zhijian.ipa",
+          "size": 520043,
           "localizedDescription": "核心版：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。"
         }
       ]
