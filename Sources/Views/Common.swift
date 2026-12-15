@@ -190,3 +190,57 @@ struct LoadMoreFooter: View {
         .listRowSeparator(.hidden)
     }
 }
+
+/// 启用系统交互式右划返回（interactivePopGestureRecognizer）。
+/// 隐藏导航栏/无返回按钮时系统默认禁用边缘返回手势；
+/// 本桥接把手势 delegate 换成「栈深 >1 即可开始」，恢复系统跟手
+/// 视差动画并露出上一页。页面消失时还原原 delegate。
+struct InteractivePopEnabler: UIViewControllerRepresentable {
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        weak var navigationController: UINavigationController?
+        weak var originalDelegate: UIGestureRecognizerDelegate?
+
+        func gestureRecognizerShouldBegin(
+            _ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            (navigationController?.viewControllers.count ?? 0) > 1
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        UIViewController()
+    }
+
+    func updateUIViewController(_ controller: UIViewController,
+                                context: Context) {
+        // update 时可能还没挂到导航栈，异步再找一次
+        DispatchQueue.main.async {
+            guard let nav = controller.navigationController,
+                  let gesture = nav.interactivePopGestureRecognizer
+            else { return }
+            let coordinator = context.coordinator
+            if gesture.delegate !== coordinator {
+                coordinator.originalDelegate = gesture.delegate
+                coordinator.navigationController = nav
+                gesture.delegate = coordinator
+            }
+            gesture.isEnabled = true
+        }
+    }
+
+    static func dismantleUIViewController(
+        _ controller: UIViewController, coordinator: Coordinator) {
+        guard let nav = coordinator.navigationController,
+              let gesture = nav.interactivePopGestureRecognizer,
+              gesture.delegate === coordinator else { return }
+        gesture.delegate = coordinator.originalDelegate
+    }
+}
+
+extension View {
+    /// 隐藏导航栏的页面恢复系统右划返回（跟手+露出上一页）。
+    func enableInteractivePop() -> some View {
+        background(InteractivePopEnabler().frame(width: 0, height: 0))
+    }
+}

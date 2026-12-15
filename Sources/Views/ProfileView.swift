@@ -281,7 +281,7 @@ struct MeView: View {
                         LinearGradient(
                             colors: [.clear, .black.opacity(0.45)],
                             startPoint: .center, endPoint: .bottom)
-                            .frame(height: 140)
+                            .frame(height: 190)
                         HStack(spacing: 12) {
                             AvatarView(url: me.avatarURL, size: 56)
                                 .overlay(
@@ -523,12 +523,12 @@ struct MeView: View {
                     bannerFallback
                 }
             }
-            .frame(height: 140)
+            .frame(height: 190)
             .frame(maxWidth: .infinity)
             .clipped()
         } else {
             bannerFallback
-                .frame(height: 140)
+                .frame(height: 190)
                 .frame(maxWidth: .infinity)
         }
     }
