@@ -156,7 +156,7 @@ struct AnswerDetailView: View {
                 }
             }
         }
-        .toolbar(.hidden, for: .tabBar)
+        .toolbarVisibility(.hidden, for: .tabBar)
         .task { await prepareSequence() }
         .onChange(of: index) { _, newIndex in
             if newIndex >= ids.count - 3 {
@@ -349,6 +349,13 @@ struct ArticleDetailView: View {
     @State private var collected = false
     @State private var voteCount = 0
 
+    private var articleNavTitle: String {
+        if let title = article?.title, !title.isEmpty {
+            return title
+        }
+        return "文章"
+    }
+
     var body: some View {
         Group {
             if let article {
@@ -379,11 +386,9 @@ struct ArticleDetailView: View {
                 LoadingView()
             }
         }
-        .navigationTitle(article?.title.flatMap {
-            $0.isEmpty ? nil : $0
-        } ?? "文章")
+        .navigationTitle(articleNavTitle)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
+        .toolbarVisibility(.hidden, for: .tabBar)
         .task { await load() }
     }
 
@@ -455,7 +460,7 @@ struct PinDetailView: View {
         }
         .navigationTitle("想法")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
+        .toolbarVisibility(.hidden, for: .tabBar)
     }
 }
 
