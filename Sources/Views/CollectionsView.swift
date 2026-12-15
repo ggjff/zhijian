@@ -10,6 +10,9 @@ struct CollectionsView: View {
     @State private var loading = false
     @State private var loaded = false
     @State private var error: String?
+    @State private var editingFolder: CollectionFolder?
+    @State private var showCreate = false
+    @State private var deletingFolder: CollectionFolder?
 
     var body: some View {
         Group {
@@ -52,6 +55,21 @@ struct CollectionsView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .swipeActions(edge: .trailing) {
+                            if !folder.isDefault {
+                                Button(role: .destructive) {
+                                    deletingFolder = folder
+                                } label: {
+                                    Label("删除", systemImage: "trash")
+                                }
+                            }
+                            Button {
+                                editingFolder = folder
+                            } label: {
+                                Label("编辑", systemImage: "pencil")
+                            }
+                            .tint(Theme.accent)
+                        }
                         .onAppear {
                             if folder.id == folders.last?.id {
                                 Task { await load(first: false) }
@@ -77,7 +95,54 @@ struct CollectionsView: View {
         .background(Theme.pageBackground)
         .navigationTitle("我的收藏夹")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showCreate = true
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("新建收藏夹")
+            }
+        }
+        .sheet(isPresented: $showCreate) {
+            CollectionFormView(folder: nil) {
+                Task { await load(first: true) }
+            }
+        }
+        .sheet(item: $editingFolder) { folder in
+            CollectionFormView(folder: folder) {
+                Task { await load(first: true) }
+            }
+        }
+        .confirmationDialog(
+            "删除收藏夹「\(deletingFolder?.title ?? "")」？",
+            isPresented: Binding(
+                get: { deletingFolder != nil },
+                set: { if !$0 { deletingFolder = nil } }),
+            titleVisibility: .visible) {
+            Button("删除", role: .destructive) {
+                if let folder = deletingFolder {
+                    Task { await delete(folder) }
+                }
+                deletingFolder = nil
+            }
+            Button("取消", role: .cancel) { deletingFolder = nil }
+        } message: {
+            Text("收藏夹里的内容会一并取消收藏，此操作不可恢复。")
+        }
         .task { await load(first: true) }
+    }
+
+    private func delete(_ folder: CollectionFolder) async {
+        guard session.requireLogin() else { return }
+        do {
+            try await session.api.deleteCollection(id: folder.id)
+            folders.removeAll { $0.id == folder.id }
+            session.showToast("已删除收藏夹")
+        } catch {
+            session.showToast("删除失败")
+        }
     }
 
     private func folderMeta(_ folder: CollectionFolder) -> String {
@@ -148,6 +213,13 @@ struct CollectionDetailView: View {
                                 bottom: 6, trailing: 16))
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
+                            .swipeActions(edge: .trailing) {
+                                Button(role: .destructive) {
+                                    Task { await remove(card) }
+                                } label: {
+                                    Label("移出", systemImage: "star.slash")
+                                }
+                            }
                             .onAppear {
                                 if card.id == cards.last?.id {
                                     Task { await load(first: false) }
@@ -176,6 +248,23 @@ struct CollectionDetailView: View {
         .navigationTitle(title.isEmpty ? "收藏夹" : title)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load(first: true) }
+    }
+
+    /// 移出收藏夹：card.id 形如 "answer-123"。
+    private func remove(_ card: FeedCard) async {
+        guard session.requireLogin() else { return }
+        let parts = card.id.split(separator: "-", maxSplits: 1)
+        guard parts.count == 2 else { return }
+        do {
+            try await session.api.removeFromCollection(
+                collectionID: collectionID,
+                contentID: String(parts[1]),
+                contentType: String(parts[0]))
+            cards.removeAll { $0.id == card.id }
+            session.showToast("已移出收藏夹")
+        } catch {
+            session.showToast("移出失败")
+        }
     }
 
     private func load(first: Bool) async {
@@ -246,5 +335,91 @@ struct CollectionDetailView: View {
             return nil
         }
         return card
+    }
+}
+
+/// 新建 / 编辑收藏夹表单。
+struct CollectionFormView: View {
+    /// nil 为新建，非 nil 为编辑
+    let folder: CollectionFolder?
+    var onSaved: () -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var title: String
+    @State private var descriptionText: String
+    @State private var isPublic: Bool
+    @State private var saving = false
+
+    init(folder: CollectionFolder?, onSaved: @escaping () -> Void) {
+        self.folder = folder
+        self.onSaved = onSaved
+        _title = State(initialValue: folder?.title ?? "")
+        _descriptionText = State(
+            initialValue: folder?.descriptionText ?? "")
+        _isPublic = State(initialValue: folder?.isPublic ?? true)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("名称") {
+                    TextField("收藏夹名称", text: $title)
+                }
+                Section("描述") {
+                    TextField("简单介绍一下这个收藏夹（可选）",
+                              text: $descriptionText, axis: .vertical)
+                        .lineLimit(3...6)
+                }
+                Section {
+                    Toggle("公开", isOn: $isPublic)
+                        .tint(Theme.accent)
+                } footer: {
+                    Text(isPublic ? "其他人可以看到这个收藏夹"
+                                  : "只有自己可以看到这个收藏夹")
+                }
+            }
+            .navigationTitle(folder == nil ? "新建收藏夹" : "编辑收藏夹")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if saving {
+                        ProgressView()
+                    } else {
+                        Button("保存") {
+                            Task { await save() }
+                        }
+                        .disabled(title.trimmingCharacters(
+                            in: .whitespaces).isEmpty)
+                    }
+                }
+            }
+        }
+    }
+
+    private func save() async {
+        guard session.requireLogin() else { return }
+        saving = true
+        defer { saving = false }
+        let cleanTitle = title.trimmingCharacters(in: .whitespaces)
+        do {
+            if let folder {
+                try await session.api.updateCollection(
+                    id: folder.id, title: cleanTitle,
+                    description: descriptionText, isPublic: isPublic)
+                session.showToast("已保存")
+            } else {
+                try await session.api.createCollection(
+                    title: cleanTitle, description: descriptionText,
+                    isPublic: isPublic)
+                session.showToast("已新建收藏夹")
+            }
+            onSaved()
+            dismiss()
+        } catch {
+            session.showToast("保存失败")
+        }
     }
 }

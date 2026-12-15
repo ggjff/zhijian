@@ -469,6 +469,27 @@ extension APIClient {
         ]))
     }
 
+
+    /// 关注列表（followees）/ 粉丝列表（followers），公开读，风控回退游客。
+    func memberRelations(
+        key: String, followers: Bool, offset: Int
+    ) async throws -> ListResponse<Member> {
+        let encoded = key.addingPercentEncoding(
+            withAllowedCharacters: .urlPathAllowed) ?? key
+        let include =
+            "data[*].answer_count,articles_count,gender,follower_count,is_followed,is_following,badge[?(type=best_answerer)].topics"
+        let url = ZhihuURL.v4(
+            "/members/\(encoded)/\(followers ? "followers" : "followees")", [
+                ("include", include), ("limit", "20"),
+                ("offset", String(offset)),
+            ])
+        do {
+            return try await get(url)
+        } catch let e as APIError where e.isRiskControl {
+            return try await get(url, auth: .guest)
+        }
+    }
+
     func me() async throws -> Member {
         let include =
             "id,ad_type,email,account_status,is_bind_phone,available_message_types,default_notifications_count,follow_notifications_count,vote_thank_notifications_count,messages_count,is_org,avatar_url,name,url_token,headline,cover_url,draft_count,following_question_count,is_realname,is_force_renamed,renamed_fullname,is_destroy_waiting"
@@ -520,6 +541,79 @@ extension APIClient {
         try await mutate(ZhihuURL.v4("/collections/contents/article/\(id)"))
     }
 
+
+    // MARK: 收藏夹管理（写操作，不重试、不走游客）
+
+    func createCollection(
+        title: String, description: String, isPublic: Bool
+    ) async throws {
+        try await mutate(ZhihuURL.v4("/collections"), jsonObject: [
+            "title": title,
+            "description": description,
+            "is_public": isPublic,
+        ])
+    }
+
+    func updateCollection(
+        id: String, title: String, description: String, isPublic: Bool
+    ) async throws {
+        try await mutate(ZhihuURL.v4("/collections/\(id)"),
+                         method: "PUT", jsonObject: [
+                            "title": title,
+                            "description": description,
+                            "is_public": isPublic,
+                         ])
+    }
+
+    func deleteCollection(id: String) async throws {
+        try await mutate(ZhihuURL.v4("/collections/\(id)"),
+                         method: "DELETE")
+    }
+
+    /// 从收藏夹移出一条内容（contentType: answer/article/pin/question）。
+    func removeFromCollection(
+        collectionID: String, contentID: String, contentType: String
+    ) async throws {
+        try await mutate(ZhihuURL.v4(
+            "/collections/\(collectionID)/contents/\(contentID)",
+            [("content_type", contentType)]), method: "DELETE")
+    }
+
+    /// 内容被收藏的状态：各收藏夹及是否已收藏（分页拉全）。
+    func collectionStatus(
+        contentType: String, contentID: String
+    ) async throws -> [CollectionFolder] {
+        var all: [CollectionFolder] = []
+        var seen = Set<String>()
+        var offset = 0
+        while true {
+            let page: ListResponse<CollectionFolder> = try await get(
+                ZhihuURL.v4(
+                    "/collections/contents/\(contentType)/\(contentID)", [
+                        ("limit", "20"), ("offset", String(offset)),
+                    ]), auth: .accountRequired)
+            for folder in page.data where !seen.contains(folder.id) {
+                seen.insert(folder.id)
+                all.append(folder)
+            }
+            if page.paging?.isEnd ?? true { break }
+            offset += page.data.count
+            if page.data.isEmpty { break }
+        }
+        return all
+    }
+
+    /// 取消收藏：从所有已收藏的收藏夹里移出。
+    func uncollect(contentType: String, contentID: String) async throws {
+        let folders = try await collectionStatus(
+            contentType: contentType, contentID: contentID)
+        for folder in folders where folder.isFavorited {
+            try await removeFromCollection(
+                collectionID: folder.id, contentID: contentID,
+                contentType: contentType)
+        }
+    }
+
     func followMember(key: String, follow: Bool) async throws {
         let encoded = key.addingPercentEncoding(
             withAllowedCharacters: .urlPathAllowed) ?? key
@@ -530,5 +624,38 @@ extension APIClient {
     func followQuestion(id: String, follow: Bool) async throws {
         try await mutate(ZhihuURL.v4("/questions/\(id)/followers"),
                          method: follow ? "POST" : "DELETE")
+    }
+
+    // MARK: 通知中心（私有接口，只走登录态）
+
+    enum NotificationEntry: String, CaseIterable, Sendable {
+        case all, like, comment, follow
+        var label: String {
+            switch self {
+            case .all: return "全部"
+            case .like: return "赞同"
+            case .comment: return "评论"
+            case .follow: return "关注"
+            }
+        }
+    }
+
+    func notifications(
+        entry: NotificationEntry, nextURL: String? = nil
+    ) async throws -> ListResponse<NotificationItem> {
+        if let nextURL, let url = URL(string: nextURL),
+           APIClient.isAllowed(url) {
+            return try await get(url, auth: .accountRequired)
+        }
+        return try await get(ZhihuURL.v4("/notifications/v2/recent", [
+            ("limit", "20"), ("entry_name", entry.rawValue),
+        ]), auth: .accountRequired)
+    }
+
+    /// 全部已读（写操作，不重试）。
+    func markAllNotificationsRead() async throws {
+        try await mutate(
+            ZhihuURL.v4("/notifications/v2/timeline/actions/readall"),
+            jsonObject: [:])
     }
 }

@@ -148,8 +148,20 @@ struct ProfileView: View {
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             HStack(spacing: 20) {
-                stat(Format.count(member.followerCount), "关注者")
-                stat(Format.count(member.followingCount), "关注")
+                Button {
+                    push(.relations(key: member.profileKey,
+                                    name: member.name, tab: 1))
+                } label: {
+                    stat(Format.count(member.followerCount), "关注者")
+                }
+                .buttonStyle(.borderless)
+                Button {
+                    push(.relations(key: member.profileKey,
+                                    name: member.name, tab: 0))
+                } label: {
+                    stat(Format.count(member.followingCount), "关注")
+                }
+                .buttonStyle(.borderless)
                 stat(Format.count(member.voteupCount), "赞同")
                 stat(Format.count(member.answerCount), "回答")
                 stat(Format.count(member.articlesCount), "文章")
@@ -161,6 +173,7 @@ struct ProfileView: View {
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(spacing: 2) {
             Text(value).font(.headline)
+                .foregroundStyle(.primary)
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -246,6 +259,11 @@ struct MeView: View {
     @AppStorage("showHotList") private var showHotList = true
     /// 缓存上限（MB，0 不限制），超过自动清理。
     @AppStorage(CacheManager.limitKey) private var cacheLimitMB = 500
+    /// 外观：system 跟随系统 / light 浅色 / dark 深色。
+    @AppStorage("appearance") private var appearance = "system"
+    /// 设置开关：记录浏览历史（默认开）。
+    @AppStorage(BrowseHistory.enabledKey)
+    private var recordBrowseHistory = true
     @State private var cacheSize: Int64?
     @State private var showClearCacheConfirm = false
     @State private var clearingCache = false
@@ -306,6 +324,7 @@ struct MeView: View {
                     .listRowSeparator(.hidden)
                 }
                 Section {
+                    notificationRow
                     Button {
                         push(.collections)
                     } label: {
@@ -321,6 +340,7 @@ struct MeView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    historyRow
                 }
             } else {
                 Section {
@@ -343,7 +363,20 @@ struct MeView: View {
                     .padding(.vertical, 24)
                 }
             }
+            if !session.isLoggedIn {
+                Section {
+                    notificationRow
+                    historyRow
+                }
+            }
             Section("设置") {
+                Picker("外观", selection: $appearance) {
+                    Text("跟随系统").tag("system")
+                    Text("浅色").tag("light")
+                    Text("深色").tag("dark")
+                }
+                Toggle("记录浏览历史", isOn: $recordBrowseHistory)
+                    .tint(Theme.accent)
                 Toggle("显示热榜", isOn: $showHotList)
                     .tint(Theme.accent)
                 Toggle("显示搜索历史", isOn: $showSearchHistory)
@@ -406,6 +439,9 @@ struct MeView: View {
                 CacheManager.totalSize()
             }.value
         }
+        .task(id: session.state) {
+            await session.refreshMe()
+        }
         .confirmationDialog("清除缓存？", isPresented: $showClearCacheConfirm,
                             titleVisibility: .visible) {
             Button("清除", role: .destructive) {
@@ -424,6 +460,54 @@ struct MeView: View {
         } message: {
             Text("退出后需要重新登录才能看关注动态和收藏夹。")
         }
+    }
+
+    private var notificationRow: some View {
+        Button {
+            if session.requireLogin() {
+                push(.notifications)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "bell")
+                    .foregroundStyle(Theme.accent)
+                Text("通知")
+                    .foregroundStyle(.primary)
+                Spacer()
+                if session.isLoggedIn,
+                   let count = session.me?.unreadNotificationCount,
+                   count > 0 {
+                    Text(count > 99 ? "99+" : "\(count)")
+                        .font(.caption.bold())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Color.red, in: Capsule())
+                }
+                Image(systemName: "chevron.right")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var historyRow: some View {
+        Button {
+            push(.history)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .foregroundStyle(Theme.accent)
+                Text("浏览历史")
+                    .foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// banner 图：有 cover_url 显示图片，没有用知乎蓝渐变兜底。

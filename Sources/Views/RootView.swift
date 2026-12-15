@@ -3,6 +3,16 @@ import SwiftUI
 struct RootView: View {
     @Environment(SessionStore.self) private var session
     @State private var selectedTab = 0
+    /// 外观设置：system 跟随系统 / light 浅色 / dark 深色
+    @AppStorage("appearance") private var appearance = "system"
+
+    private var colorScheme: ColorScheme? {
+        switch appearance {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
 
     var body: some View {
         @Bindable var session = session
@@ -40,6 +50,7 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: session.toast)
+        .preferredColorScheme(colorScheme)
         .task {
             // 缓存超过上限自动清理
             await CacheManager.enforceLimit(api: session.api)
@@ -77,6 +88,12 @@ struct RouteView: View {
         switch route {
         case .search:
             SearchView()
+        case .history:
+            HistoryView()
+        case .notifications:
+            NotificationsView()
+        case .relations(let key, let name, let tab):
+            RelationsView(memberKey: key, memberName: name, initialTab: tab)
         case .collections:
             CollectionsView()
         case .collection(let id, let title):

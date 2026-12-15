@@ -165,6 +165,23 @@ final class SessionStore {
         showToast("已退出登录")
     }
 
+    /// 刷新 /me（未读通知数等）；失败静默保留旧值。
+    func refreshMe() async {
+        guard isLoggedIn else { return }
+        if let fresh = try? await api.me() {
+            me = fresh
+        }
+    }
+
+    /// 全部已读后本地清零角标，不等下次刷新。
+    func clearUnreadNotifications() {
+        guard var m = me else { return }
+        m.defaultNotificationsCount = 0
+        m.followNotificationsCount = 0
+        m.voteThankNotificationsCount = 0
+        me = m
+    }
+
     func requireLogin() -> Bool {
         if isLoggedIn { return true }
         showLogin = true

@@ -507,6 +507,7 @@ struct AnswerPageView: View {
             // 左右滑到这一页时，按它自己的滚动位置决定标题展开/折叠
             if current {
                 onScrollDistance?(lastScrollDistance)
+                recordHistory()
             }
         }
         .task(id: isNear) {
@@ -521,6 +522,7 @@ struct AnswerPageView: View {
             answer = a
             collected = a.isCollected
             onLoaded?(a)
+            if isCurrent { recordHistory() }
         } catch {
             self.error = (error as? APIError)?.errorDescription
                 ?? error.localizedDescription
@@ -530,12 +532,28 @@ struct AnswerPageView: View {
     private func collect() async {
         guard session.requireLogin() else { return }
         do {
-            try await session.api.collectAnswer(id: answerID)
-            collected = true
-            session.showToast("已收藏")
+            if collected {
+                try await session.api.uncollect(
+                    contentType: "answer", contentID: answerID)
+                collected = false
+                session.showToast("已取消收藏")
+            } else {
+                try await session.api.collectAnswer(id: answerID)
+                collected = true
+                session.showToast("已收藏")
+            }
         } catch {
-            session.showToast("收藏失败")
+            session.showToast(collected ? "取消收藏失败" : "收藏失败")
         }
+    }
+
+    private func recordHistory() {
+        guard let answer else { return }
+        BrowseHistory.record(
+            kind: "answer", contentID: answerID,
+            title: answer.question?.title ?? "回答",
+            authorName: answer.author?.name,
+            questionID: answer.question?.id)
     }
 }
 
@@ -600,6 +618,9 @@ struct ArticleDetailView: View {
             voted = (a.relationship?.voting ?? 0) > 0
             collected = a.isCollected
             voteCount = a.voteupCount
+            BrowseHistory.record(
+                kind: "article", contentID: articleID, title: a.title,
+                authorName: a.author?.name)
         } catch {
             self.error = (error as? APIError)?.errorDescription
                 ?? error.localizedDescription
@@ -623,11 +644,18 @@ struct ArticleDetailView: View {
     private func collect() async {
         guard session.requireLogin() else { return }
         do {
-            try await session.api.collectArticle(id: articleID)
-            collected = true
-            session.showToast("已收藏")
+            if collected {
+                try await session.api.uncollect(
+                    contentType: "article", contentID: articleID)
+                collected = false
+                session.showToast("已取消收藏")
+            } else {
+                try await session.api.collectArticle(id: articleID)
+                collected = true
+                session.showToast("已收藏")
+            }
         } catch {
-            session.showToast("收藏失败")
+            session.showToast(collected ? "取消收藏失败" : "收藏失败")
         }
     }
 }
@@ -766,6 +794,12 @@ struct QuestionView: View {
                 id: questionID, offset: 0, sortBy: sortBy)
             question = try await q
             following = question?.relationship?.isFollowing ?? false
+            if let question {
+                BrowseHistory.record(
+                    kind: "question", contentID: questionID,
+                    title: question.title,
+                    authorName: question.author?.name)
+            }
             let p = try await page
             answers = p.data
             offset = p.data.count

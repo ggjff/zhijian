@@ -444,6 +444,21 @@ actor APIClient {
             auth: .accountRequired, verificationRetried: false,
             antiCrawlRetried: false, backoffAttempt: 0)
     }
+
+    /// 写操作（JSON 对象体，可带布尔等非字符串字段，如新建收藏夹）。
+    @discardableResult
+    func mutate(
+        _ url: URL, method: String = "POST",
+        jsonObject: [String: Any]
+    ) async throws -> Data {
+        let body = try? JSONSerialization.data(withJSONObject: jsonObject)
+        return try await send(
+            url: url, method: method, body: body,
+            extraHeaders: ["Content-Type": "application/json"],
+            referer: nil,
+            auth: .accountRequired, verificationRetried: false,
+            antiCrawlRetried: false, backoffAttempt: 0)
+    }
 }
 
 // MARK: - URL 构造

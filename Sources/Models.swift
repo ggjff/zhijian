@@ -333,6 +333,8 @@ struct CollectionFolder: Decodable, Sendable, Identifiable, Hashable {
     var answerCount: Int = 0
     var followerCount: Int = 0
     var updatedTime: Int = 0
+    /// 收藏状态接口里：该内容是否已在此收藏夹
+    var isFavorited: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case id, title
@@ -343,6 +345,7 @@ struct CollectionFolder: Decodable, Sendable, Identifiable, Hashable {
         case answerCount = "answer_count"
         case followerCount = "follower_count"
         case updatedTime = "updated_time"
+        case isFavorited = "is_favorited"
     }
     init() {}
     init(from decoder: Decoder) throws {
@@ -356,6 +359,7 @@ struct CollectionFolder: Decodable, Sendable, Identifiable, Hashable {
         answerCount = c.flexInt(.answerCount) ?? 0
         followerCount = c.flexInt(.followerCount) ?? 0
         updatedTime = c.flexInt(.updatedTime) ?? 0
+        isFavorited = c.flexBool(.isFavorited) ?? false
     }
     /// 条目数：item_count 为准，没有时用 answer_count 兜底
     var count: Int { itemCount > 0 ? itemCount : answerCount }
@@ -701,9 +705,20 @@ struct Member: Decodable, Sendable, Identifiable {
     var thankedCount: Int = 0
     var favoritedCount: Int = 0
     var isFollowing: Bool = false
+    /// 未读通知数（/me 返回，三类相加为角标总数）。
+    var defaultNotificationsCount: Int = 0
+    var followNotificationsCount: Int = 0
+    var voteThankNotificationsCount: Int = 0
+    var unreadNotificationCount: Int {
+        defaultNotificationsCount + followNotificationsCount
+            + voteThankNotificationsCount
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, name, headline
+        case defaultNotificationsCount = "default_notifications_count"
+        case followNotificationsCount = "follow_notifications_count"
+        case voteThankNotificationsCount = "vote_thank_notifications_count"
         case avatarURL = "avatar_url"
         case descriptionText = "description"
         case coverURL = "cover_url"
@@ -739,6 +754,12 @@ struct Member: Decodable, Sendable, Identifiable {
         thankedCount = c.flexInt(.thankedCount) ?? 0
         favoritedCount = c.flexInt(.favoritedCount) ?? 0
         isFollowing = c.flexBool(.isFollowing) ?? false
+        defaultNotificationsCount =
+            c.flexInt(.defaultNotificationsCount) ?? 0
+        followNotificationsCount =
+            c.flexInt(.followNotificationsCount) ?? 0
+        voteThankNotificationsCount =
+            c.flexInt(.voteThankNotificationsCount) ?? 0
     }
     var profileKey: String {
         if let t = urlToken, !t.isEmpty { return t }
@@ -820,5 +841,157 @@ struct SearchObject: Decodable, Sendable {
         if let info = try? c.decodeIfPresent(ThumbnailInfo.self, forKey: .thumbnailInfo) {
             thumbnail = info.thumbnails?.first?.url
         }
+    }
+}
+
+// MARK: - 通知中心
+
+struct NotificationActor: Decodable, Sendable {
+    var name: String?
+    var avatarURL: String?
+    var urlToken: String?
+    var link: String?
+    enum CodingKeys: String, CodingKey {
+        case name, link
+        case avatarURL = "avatar_url"
+        case urlToken = "url_token"
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = c.string(.name)
+        avatarURL = c.string(.avatarURL)
+        urlToken = c.string(.urlToken)
+        link = c.string(.link)
+    }
+}
+
+struct NotificationTarget: Decodable, Sendable {
+    var id: String = ""
+    var type: String = ""
+    var text: String?
+    var title: String?
+    var content: String?
+    var link: String?
+    var url: String?
+    var questionID: String?
+    var questionTitle: String?
+    enum CodingKeys: String, CodingKey {
+        case id, type, text, title, content, link, url, question
+    }
+    private struct TargetQuestion: Decodable {
+        var id: FlexID?
+        var title: String?
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        type = c.string(.type) ?? ""
+        text = c.string(.text)
+        title = c.string(.title)
+        content = c.string(.content)
+        link = c.string(.link)
+        url = c.string(.url)
+        if let q = try? c.decodeIfPresent(TargetQuestion.self, forKey: .question) {
+            questionID = q?.id?.value
+            questionTitle = q?.title
+        }
+    }
+}
+
+struct NotificationContent: Decodable, Sendable {
+    var verb: String?
+    var text: String?
+    var title: String?
+    var subText: String?
+    var extendText: String?
+    var actors: [NotificationActor] = []
+    var target: NotificationTarget?
+    enum CodingKeys: String, CodingKey {
+        case verb, text, title, actors, target, extend
+        case subText = "sub_text"
+    }
+    private struct Extend: Decodable { var text: String? }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        verb = c.string(.verb)
+        text = c.string(.text)
+        title = c.string(.title)
+        subText = c.string(.subText)
+        actors = (try? c.decodeIfPresent(
+            [NotificationActor].self, forKey: .actors)) ?? []
+        target = try? c.decodeIfPresent(
+            NotificationTarget.self, forKey: .target)
+        if let e = try? c.decodeIfPresent(Extend.self, forKey: .extend) {
+            extendText = e?.text
+        }
+    }
+}
+
+struct NotificationItem: Decodable, Sendable, Identifiable {
+    var id: String = ""
+    var type: String = ""
+    var createTime: Int = 0
+    var isRead: Bool = true
+    var mergeCount: Int = 0
+    /// content 可能是对象，也可能是纯字符串。
+    var content: NotificationContent?
+    var contentText: String?
+    var actors: [NotificationActor] = []
+    var target: NotificationTarget?
+
+    enum CodingKeys: String, CodingKey {
+        case id, type, content, actors, target
+        case createTime = "create_time"
+        case isRead = "is_read"
+        case mergeCount = "merge_count"
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        type = c.string(.type) ?? ""
+        createTime = c.flexInt(.createTime) ?? 0
+        isRead = c.flexBool(.isRead) ?? true
+        mergeCount = c.flexInt(.mergeCount) ?? 0
+        if let obj = try? c.decodeIfPresent(
+            NotificationContent.self, forKey: .content) {
+            content = obj
+        } else {
+            contentText = c.string(.content)
+        }
+        actors = (try? c.decodeIfPresent(
+            [NotificationActor].self, forKey: .actors)) ?? []
+        target = try? c.decodeIfPresent(
+            NotificationTarget.self, forKey: .target)
+    }
+
+    var actor: NotificationActor? {
+        content?.actors.first ?? actors.first
+    }
+    var verb: String { content?.verb ?? "" }
+    /// 正文兜底链与参考实现一致。
+    var body: String {
+        if let contentText, !contentText.isEmpty { return contentText }
+        let t = content?.target ?? target
+        for candidate in [content?.extendText, content?.text,
+                          content?.title, content?.subText,
+                          t?.text, t?.title, t?.content] {
+            if let candidate, !candidate.isEmpty { return candidate }
+        }
+        return "新的动态"
+    }
+    /// 引用目标文本（与正文相同则不重复显示）。
+    var quote: String? {
+        let t = content?.target ?? target
+        guard let text = t?.text, !text.isEmpty, text != body else {
+            return nil
+        }
+        return text
+    }
+    var effectiveTarget: NotificationTarget? {
+        content?.target ?? target
     }
 }
