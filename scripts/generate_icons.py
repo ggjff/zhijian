@@ -90,3 +90,4 @@ if __name__ == "__main__":
 # retrigger: run 62 双池排队取消，未分配 runner
 
 # retrigger: run 63 双池排队取消，未分配 runner
+# retrigger build (run 64 dual-pool runner not acquired, cancelled)
