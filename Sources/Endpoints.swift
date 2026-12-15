@@ -8,6 +8,48 @@ enum DefaultCollection {
     static let nameKey = "defaultCollectionName"
 }
 
+
+/// 回答内存缓存：预览/预载/正文共用，滑动切换直接命中不再转圈。
+/// 线程安全（NSLock），同步 peek 供视图首帧渲染。
+final class AnswerCache: @unchecked Sendable {
+    static let shared = AnswerCache()
+    private let lock = NSLock()
+    private var store: [String: Answer] = [:]
+    private var order: [String] = []
+    private var inFlight: [String: Task<Answer, Error>] = [:]
+    private let capacity = 60
+
+    func cached(_ id: String) -> Answer? {
+        lock.lock(); defer { lock.unlock() }
+        return store[id]
+    }
+
+    func put(_ answer: Answer) {
+        guard !answer.id.isEmpty else { return }
+        lock.lock(); defer { lock.unlock() }
+        if store[answer.id] == nil { order.append(answer.id) }
+        store[answer.id] = answer
+        while order.count > capacity {
+            store.removeValue(forKey: order.removeFirst())
+        }
+    }
+
+    func task(for id: String) -> Task<Answer, Error>? {
+        lock.lock(); defer { lock.unlock() }
+        return inFlight[id]
+    }
+
+    func setTask(_ task: Task<Answer, Error>, for id: String) {
+        lock.lock(); defer { lock.unlock() }
+        inFlight[id] = task
+    }
+
+    func clearTask(for id: String) {
+        lock.lock(); defer { lock.unlock() }
+        inFlight.removeValue(forKey: id)
+    }
+}
+
 extension APIClient {
 
     // MARK: 信息流
@@ -380,6 +422,19 @@ extension APIClient {
         "content,editable_content,paid_info,can_comment,excerpt,thanks_count,voteup_count,comment_count,visited_count,reaction,ip_info,question.topics,author.is_following,reaction.relation.voting,segment_infos,endorsements,favlists_count,relationship.is_favorited,is_favorited,virtuals.is_favorited"
 
     func answer(id: String) async throws -> Answer {
+        if let hit = AnswerCache.shared.cached(id) { return hit }
+        if let task = AnswerCache.shared.task(for: id) {
+            return try await task.value
+        }
+        let task = Task { try await self.fetchAnswer(id: id) }
+        AnswerCache.shared.setTask(task, for: id)
+        defer { AnswerCache.shared.clearTask(for: id) }
+        let answer = try await task.value
+        AnswerCache.shared.put(answer)
+        return answer
+    }
+
+    private func fetchAnswer(id: String) async throws -> Answer {
         do {
             return try await get(ZhihuURL.v4("/answers/\(id)",
                 [("include", Self.answerInclude)]))

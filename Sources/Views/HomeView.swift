@@ -7,6 +7,9 @@ struct HomeView: View {
     @AppStorage("showHotList") private var showHotList = true
     @AppStorage(FeedFilterKeys.longPressUninterested)
     private var longPressUninterested = true
+    /// 首页展示：dashed 虚线列表（默认）/ card 卡片。
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
+    private var isCardStyle: Bool { homeListStyle == "card" }
     @State private var tab: APIClient.FeedTab = .recommend
     @State private var feeds: [APIClient.FeedTab: FeedState] = [:]
 
@@ -27,7 +30,8 @@ struct HomeView: View {
 
     var body: some View {
         feedList
-        .background(Theme.pageBackground)
+        .background(isCardStyle ? Theme.pageBackground
+                    : Color(uiColor: .systemBackground))
         // 首页不显示标题文字，推荐/关注切换放左上角，与搜索同排
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
@@ -79,7 +83,7 @@ struct HomeView: View {
         } else {
             List {
                 ForEach(state.cards) { card in
-                    FeedCardRow(card: card)
+                    FeedCardRow(card: card, style: homeListStyle)
                         .contextMenu {
                             if longPressUninterested,
                                card.kind == .answer
@@ -92,8 +96,10 @@ struct HomeView: View {
                                 }
                             }
                         }
-                        .listRowInsets(EdgeInsets(top: 6, leading: 16,
-                                                  bottom: 6, trailing: 16))
+                        .listRowInsets(isCardStyle
+                               ? EdgeInsets(top: 6, leading: 16,
+                                            bottom: 6, trailing: 16)
+                               : EdgeInsets())
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
                         .onAppear {
@@ -212,6 +218,9 @@ struct HomeView: View {
 
 struct FeedCardRow: View {
     let card: FeedCard
+    /// dashed 虚线列表 / card 卡片。
+    var style: String = "dashed"
+    private var isCard: Bool { style == "card" }
     @Environment(\.pushRoute) private var push
 
     var body: some View {
@@ -252,9 +261,21 @@ struct FeedCardRow: View {
                 }
                 footer
             }
-            .padding(14)
-            .background(Theme.cardBackground,
-                        in: RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal, isCard ? 14 : 16)
+            .padding(.vertical, 14)
+            .background {
+                if isCard {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Theme.cardBackground)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if !isCard {
+                    DashedDivider()
+                        .padding(.horizontal, 16)
+                }
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -334,6 +355,25 @@ struct FeedCardRow: View {
             push(.pin(id: rawID, content: card.pinContent, author: card.author))
         default:
             break
+        }
+    }
+}
+
+/// 淡虚线分割（首页信息流行间）
+private struct DashedDivider: View {
+    var body: some View {
+        Line()
+            .stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            .foregroundStyle(Color.secondary.opacity(0.25))
+            .frame(height: 1)
+    }
+
+    private struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            return path
         }
     }
 }

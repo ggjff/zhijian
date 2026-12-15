@@ -736,6 +736,8 @@ struct AppearanceSettingsView: View {
     @AppStorage(ReadingFont.scaleKey) private var fontScale = 1.0
     /// 「我的」页 banner 图开关（默认开）。
     @AppStorage("showMeBanner") private var showMeBanner = true
+    /// 首页信息流：dashed 虚线列表（默认）/ card 卡片。
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
 
     var body: some View {
         List {
@@ -756,6 +758,12 @@ struct AppearanceSettingsView: View {
                 Text("知简正文字号预览，回答与评论按此大小显示。")
                     .font(ReadingFont.body(scale: fontScale))
                     .foregroundStyle(.secondary)
+            }
+            Section {
+                Picker("首页信息流", selection: $homeListStyle) {
+                    Text("虚线列表").tag("dashed")
+                    Text("卡片").tag("card")
+                }
             }
             Section {
                 Toggle("「我的」banner 图", isOn: $showMeBanner)
