@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 详情页底部操作条：赞同 / 收藏 / 评论
+/// 详情页正文底部操作行：赞同 / 收藏 / 评论（随正文滚动，位于内容末尾）
 struct DetailActionBar: View {
     var voteCount: Int
     var voted: Bool
@@ -11,7 +11,9 @@ struct DetailActionBar: View {
     var onComments: () -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 0) {
             Button(action: onVote) {
                 Label(Format.count(voteCount),
                       systemImage: voted ? "arrowtriangle.up.fill" : "arrowtriangle.up")
@@ -28,10 +30,10 @@ struct DetailActionBar: View {
                     .frame(maxWidth: .infinity)
             }
             .foregroundStyle(.primary)
+            }
+            .font(.subheadline)
+            .padding(.vertical, 12)
         }
-        .font(.subheadline)
-        .padding(.vertical, 10)
-        .background(.bar)
     }
 }
 
@@ -257,20 +259,19 @@ struct AnswerPageView: View {
                         if let ip = answer.ipInfo, !ip.isEmpty {
                             Text(ip).font(.caption).foregroundStyle(.secondary)
                         }
+                        DetailActionBar(
+                            voteCount: voteCount, voted: voted,
+                            collected: collected,
+                            commentCount: answer.commentCount,
+                            onVote: { Task { await toggleVote() } },
+                            onCollect: { Task { await collect() } },
+                            onComments: {
+                                push(.comments(resource: "answers",
+                                               id: answerID,
+                                               count: answer.commentCount))
+                            })
                     }
                     .padding(16)
-                }
-                .safeAreaInset(edge: .bottom) {
-                    DetailActionBar(
-                        voteCount: voteCount, voted: voted,
-                        collected: collected,
-                        commentCount: answer.commentCount,
-                        onVote: { Task { await toggleVote() } },
-                        onCollect: { Task { await collect() } },
-                        onComments: {
-                            push(.comments(resource: "answers", id: answerID,
-                                           count: answer.commentCount))
-                        })
                 }
             } else if let error {
                 ErrorView(message: error) { Task { await load() } }
@@ -344,20 +345,19 @@ struct ArticleDetailView: View {
                         RichTextView(html: article.content) { url in
                             LinkOpener(push: push).open(url)
                         }
+                        DetailActionBar(
+                            voteCount: voteCount, voted: voted,
+                            collected: collected,
+                            commentCount: article.commentCount,
+                            onVote: { Task { await toggleVote() } },
+                            onCollect: { Task { await collect() } },
+                            onComments: {
+                                push(.comments(resource: "articles",
+                                               id: articleID,
+                                               count: article.commentCount))
+                            })
                     }
                     .padding(16)
-                }
-                .safeAreaInset(edge: .bottom) {
-                    DetailActionBar(
-                        voteCount: voteCount, voted: voted,
-                        collected: collected,
-                        commentCount: article.commentCount,
-                        onVote: { Task { await toggleVote() } },
-                        onCollect: { Task { await collect() } },
-                        onComments: {
-                            push(.comments(resource: "articles", id: articleID,
-                                           count: article.commentCount))
-                        })
                 }
             } else if let error {
                 ErrorView(message: error) { Task { await load() } }
