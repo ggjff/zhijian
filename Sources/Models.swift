@@ -894,8 +894,8 @@ struct NotificationTarget: Decodable, Sendable {
         link = c.string(.link)
         url = c.string(.url)
         if let q = try? c.decodeIfPresent(TargetQuestion.self, forKey: .question) {
-            questionID = q?.id?.value
-            questionTitle = q?.title
+            questionID = q.id?.value
+            questionTitle = q.title
         }
     }
 }
@@ -925,7 +925,7 @@ struct NotificationContent: Decodable, Sendable {
         target = try? c.decodeIfPresent(
             NotificationTarget.self, forKey: .target)
         if let e = try? c.decodeIfPresent(Extend.self, forKey: .extend) {
-            extendText = e?.text
+            extendText = e.text
         }
     }
 }
