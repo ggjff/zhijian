@@ -254,28 +254,35 @@ struct MeView: View {
             if let me = session.me, session.isLoggedIn {
                 Section {
                     // 官方 App「我的」页同款 banner 图（账号 cover_url），
-                    // 头像和名称叠在 banner 左下角，整块点进个人页。
-                    Button {
-                        let key = me.profileKey
-                        if !key.isEmpty {
-                            push(.member(key: key))
-                        }
-                    } label: {
-                        ZStack(alignment: .bottomLeading) {
-                            banner(me)
-                            LinearGradient(
-                                colors: [.clear, .black.opacity(0.45)],
-                                startPoint: .center, endPoint: .bottom)
-                                .frame(height: 140)
-                            HStack(spacing: 12) {
-                                AvatarView(url: me.avatarURL, size: 56)
-                                    .overlay(
-                                        Circle().stroke(
-                                            .white, lineWidth: 2))
+                    // 头像和名称叠在 banner 左下角；名称后加三角符号，
+                    // 点名称进个人页。
+                    ZStack(alignment: .bottomLeading) {
+                        banner(me)
+                        LinearGradient(
+                            colors: [.clear, .black.opacity(0.45)],
+                            startPoint: .center, endPoint: .bottom)
+                            .frame(height: 140)
+                        HStack(spacing: 12) {
+                            AvatarView(url: me.avatarURL, size: 56)
+                                .overlay(
+                                    Circle().stroke(.white, lineWidth: 2))
+                            Button {
+                                let key = me.profileKey
+                                if !key.isEmpty {
+                                    push(.member(key: key))
+                                }
+                            } label: {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(me.name)
-                                        .font(.headline)
-                                        .foregroundStyle(.white)
+                                    HStack(spacing: 4) {
+                                        Text(me.name)
+                                            .font(.headline)
+                                            .foregroundStyle(.white)
+                                        Image(systemName:
+                                                "arrowtriangle.right.fill")
+                                            .font(.caption2)
+                                            .foregroundStyle(
+                                                .white.opacity(0.9))
+                                    }
                                     if let headline = me.headline,
                                        !headline.isEmpty {
                                         Text(headline)
@@ -285,17 +292,14 @@ struct MeView: View {
                                             .lineLimit(1)
                                     }
                                 }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .foregroundStyle(.white.opacity(0.85))
+                                .contentShape(Rectangle())
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 14)
+                            .buttonStyle(.plain)
+                            Spacer()
                         }
-                        .contentShape(Rectangle())
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 14)
                     }
-                    .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
                 }
