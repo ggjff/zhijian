@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "43",
+      "buildVersion": "44",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.43/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v0.1.43",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.44/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v0.1.44",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1204859,
-      "version": "0.1.43",
-      "versionDate": "2026-12-15T12:30:37Z",
+      "size": 1230419,
+      "version": "0.1.44",
+      "versionDate": "2026-12-15T12:43:37Z",
       "versions": [
+        {
+          "version": "0.1.44",
+          "buildVersion": "44",
+          "date": "2026-12-15T12:43:37Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.44/Zhijian.ipa",
+          "size": 1230419,
+          "localizedDescription": "- 评论区支持展示图片\n- 设置新增正文字号（小/标准/大/特大）\n- 回答页右下角浮动评论与更多菜单（赞同/收藏/复制链接/分享）"
+        },
         {
           "version": "0.1.43",
           "buildVersion": "43",
