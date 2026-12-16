@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "87",
+      "buildVersion": "89",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.15/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.15",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.17/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.17",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1402573,
-      "version": "1.0.15",
-      "versionDate": "2026-12-16T06:42:12Z",
+      "size": 1404889,
+      "version": "1.0.17",
+      "versionDate": "2026-12-16T06:54:27Z",
       "versions": [
+        {
+          "version": "1.0.17",
+          "buildVersion": "89",
+          "date": "2026-12-16T06:54:27Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.17/Zhijian.ipa",
+          "size": 1404889,
+          "localizedDescription": "- 左右滑动模式真正生效：只显示当前回答，上下滑动只滚当前回答内部，左滑下一个、右滑上一个（带震动）；不显示按钮与「上拉查看」\n- 删除自加的视频全屏按钮（与系统播放器右下角全屏图标重合），全屏用系统按钮"
+        },
         {
           "version": "1.0.15",
           "buildVersion": "87",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.47/Zhijian.ipa",
           "size": 1307338,
           "localizedDescription": "- 信息流长按可不感兴趣\n- 表情贴纸渲染（[doge] 等）"
-        },
-        {
-          "version": "0.1.46",
-          "buildVersion": "46",
-          "date": "2026-12-15T13:30:58Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.46/Zhijian.ipa",
-          "size": 1287850,
-          "localizedDescription": "- 修复回答页上下滑动切换失效\n- 收藏先入默认收藏夹，浮窗可改选（3秒自动消失）；设置可设默认收藏夹\n- 回答切换动画优化：底部露出下一个回答预览，上拉自然接上\n- 回答页作者栏新增关注/取关按钮\n- 设置新增外观页（主题/字号/banner 图开关）"
         }
       ]
     }
