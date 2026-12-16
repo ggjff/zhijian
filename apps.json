@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "80",
+      "buildVersion": "83",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.8/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.8",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.11/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.11",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1384772,
-      "version": "1.0.8",
-      "versionDate": "2026-12-16T05:42:44Z",
+      "size": 1396239,
+      "version": "1.0.11",
+      "versionDate": "2026-12-16T06:01:41Z",
       "versions": [
+        {
+          "version": "1.0.11",
+          "buildVersion": "83",
+          "date": "2026-12-16T06:01:41Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.11/Zhijian.ipa",
+          "size": 1396239,
+          "localizedDescription": "- 修复回答切换吸附与手指拖动打架：拖动中不吸附，松手时相邻回答占屏过半才整屏吸附并震动\n- 视频框按视频真实比例适配（宽按屏幕宽度），封面完整显示不再裁切\n- 内联视频右下角加全屏按钮，点开全屏播放"
+        },
         {
           "version": "1.0.8",
           "buildVersion": "80",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.44/Zhijian.ipa",
           "size": 1230419,
           "localizedDescription": "- 评论区支持展示图片\n- 设置新增正文字号（小/标准/大/特大）\n- 回答页右下角浮动评论与更多菜单（赞同/收藏/复制链接/分享）"
-        },
-        {
-          "version": "0.1.43",
-          "buildVersion": "43",
-          "date": "2026-12-15T12:30:37Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.43/Zhijian.ipa",
-          "size": 1204859,
-          "localizedDescription": "- 设置新增回答卡片视图开关\n- 「我的」banner 头像缩小并右移，不再贴边裁切\n- 页码指示缩小并移到 IP 属地右边\n- 修复搜索页搜索框下方空白占位"
         }
       ]
     }
