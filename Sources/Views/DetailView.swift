@@ -1,6 +1,86 @@
 import SwiftUI
 import UIKit
 
+/// 左右滑动切换：给底层 UIScrollView 加一个可与滚动同时识别的
+/// 横向拖动手势。SwiftUI DragGesture 在 ScrollView 上会被滚动
+/// 手势吞掉不触发，所以走 UIKit 手势。左边缘 28pt 起手不处理，
+/// 留给系统右滑返回。
+struct HorizontalSwipeView: UIViewRepresentable {
+    var enabled: Bool
+    var onSwipe: (CGFloat) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        context.coordinator.onSwipe = onSwipe
+        context.coordinator.enabled = enabled
+        DispatchQueue.main.async {
+            context.coordinator.attach(from: view)
+        }
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.onSwipe = onSwipe
+        context.coordinator.enabled = enabled
+        DispatchQueue.main.async {
+            context.coordinator.attach(from: uiView)
+        }
+    }
+
+    final class Coordinator: NSObject,
+                             UIGestureRecognizerDelegate {
+        var onSwipe: ((CGFloat) -> Void)?
+        var enabled = false
+        private var startX: CGFloat = 0
+
+        func attach(from view: UIView) {
+            var current: UIView? = view
+            while let candidate = current {
+                if let scrollView = candidate as? UIScrollView {
+                    let exists = scrollView.gestureRecognizers?
+                        .contains {
+                            $0.name == "zhijianHorizontalSwipe"
+                        } ?? false
+                    if !exists {
+                        let pan = UIPanGestureRecognizer(
+                            target: self,
+                            action: #selector(handle(_:)))
+                        pan.name = "zhijianHorizontalSwipe"
+                        pan.delegate = self
+                        pan.cancelsTouchesInView = false
+                        scrollView.addGestureRecognizer(pan)
+                    }
+                    return
+                }
+                current = candidate.superview
+            }
+        }
+
+        @objc private func handle(_ pan: UIPanGestureRecognizer) {
+            guard enabled, let view = pan.view else { return }
+            switch pan.state {
+            case .began:
+                startX = pan.location(in: view).x
+            case .ended:
+                let t = pan.translation(in: view)
+                guard startX > 28, abs(t.x) > 80,
+                      abs(t.x) > abs(t.y) * 2 else { return }
+                onSwipe?(t.x)
+            default:
+                break
+            }
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith other:
+                UIGestureRecognizer) -> Bool { true }
+    }
+}
+
 /// 给所在 SwiftUI ScrollView 的底层 UIScrollView 加滑动阻尼：
 /// decelerationRate 设为 .fast，甩动距离明显变短，
 /// 不会一甩滑过好几个回答、停在半截。
@@ -306,7 +386,9 @@ struct AnswerDetailView: View {
                                                  answer: answer)
                                 })
                             Spacer(minLength: 0)
-                            if i < ids.count - 1 || !isEnd {
+                            // 左右滑动模式不显示「上拉查看」。
+                            if verticalMode,
+                               i < ids.count - 1 || !isEnd {
                                 nextDivider {
                                     if i + 1 < ids.count {
                                         withAnimation(.easeInOut(
@@ -393,36 +475,26 @@ struct AnswerDetailView: View {
                         }
                     }
                 }
-                // 左右滑动切换回答：左滑下一个、右滑上一个。
-                // 起手在左边缘 28pt 内不处理，留给系统右滑返回；
-                // 要求横向位移占主导，避免和上下滚动冲突。
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 24)
-                        .onEnded { value in
-                            guard !verticalMode,
-                                  value.startLocation.x > 28
-                            else { return }
-                            let dx = value.translation.width
-                            let dy = value.translation.height
-                            guard abs(dx) > 80,
-                                  abs(dx) > abs(dy) * 2
-                            else { return }
-                            if dx < 0 {
-                                if answerSwitchHaptic {
-                                    UIImpactFeedbackGenerator(
-                                        style: .light)
-                                        .impactOccurred()
-                                }
-                                goNext(proxy: proxy)
-                            } else if index > 0 {
-                                snap(to: index - 1,
-                                     anchor: .top, proxy: proxy)
-                            }
+                // 左右滑动切换回答（左右模式）：左滑下一个、
+                // 右滑上一个；左边缘起手留给系统右滑返回。
+                .background(HorizontalSwipeView(
+                    enabled: !verticalMode) { dx in
+                    if dx < 0 {
+                        if answerSwitchHaptic {
+                            UIImpactFeedbackGenerator(style: .light)
+                                .impactOccurred()
                         }
-                )
+                        goNext(proxy: proxy)
+                    } else if index > 0 {
+                        snap(to: index - 1, anchor: .top,
+                             proxy: proxy)
+                    }
+                })
                 // 屏幕右边缘下滑按钮：点按滚到下一个回答段落，
                 // 可上下拖到边缘任意位置，位置记住。
-                if index < ids.count - 1 || !isEnd {
+                // 左右滑动模式不显示下一个回答按钮。
+                if verticalMode,
+                   index < ids.count - 1 || !isEnd {
                     nextAnswerButton(containerHeight: geo.size.height) {
                         goNext(proxy: proxy)
                     }
