@@ -194,6 +194,11 @@ struct AnswerDetailView: View {
     @State private var trackingEnabled = false
     /// prepareSequence 替换序列后需要重新定位到当前段。
     @State private var pendingSequenceScroll = false
+    /// 正在自动整屏吸附到的段落，避免吸附动画中重复触发。
+    @State private var snappingTo: Int?
+    /// 设置开关：回答切换吸附时震动（默认开）。
+    @AppStorage("answerSwitchHaptic")
+    private var answerSwitchHaptic = true
 
     init(answerID: String, questionTitle: String? = nil,
          context: AnswerContext? = nil) {
@@ -301,7 +306,8 @@ struct AnswerDetailView: View {
                 }
                 .coordinateSpace(name: "answerScroll")
                 .onPreferenceChange(AnswerSectionTopKey.self) { tops in
-                    updateCurrent(tops: tops)
+                    updateCurrent(tops: tops, proxy: proxy,
+                                  viewportHeight: geo.size.height)
                 }
                 // 屏幕右边缘下滑按钮：点按滚到下一个回答段落，
                 // 可上下拖到边缘任意位置，位置记住。
@@ -438,8 +444,28 @@ struct AnswerDetailView: View {
 
     /// 按各段顶部位置判定当前回答：最后一个顶部已越过
     /// 视口上部阈值的段落即当前段；同时驱动标题折叠。
-    private func updateCurrent(tops: [Int: CGFloat]) {
-        guard trackingEnabled, !tops.isEmpty else { return }
+    /// 上滑时下一段占屏过半、或下滑时上一段占屏过半，
+    /// 自动整屏吸附到那一段，并在吸附这一刻轻震一下。
+    private func updateCurrent(tops: [Int: CGFloat],
+                               proxy: ScrollViewProxy,
+                               viewportHeight: CGFloat) {
+        guard trackingEnabled, !tops.isEmpty,
+              viewportHeight > 0 else { return }
+        if snappingTo == nil {
+            if index + 1 < ids.count,
+               let nextTop = tops[index + 1],
+               nextTop > 1, nextTop < viewportHeight / 2 {
+                snap(to: index + 1, anchor: .top, proxy: proxy)
+                return
+            }
+            if index > 0, let currentTop = tops[index],
+               currentTop > viewportHeight / 2,
+               currentTop < viewportHeight - 1 {
+                // 上一段顶部对齐视口顶部，从头整屏显示。
+                snap(to: index - 1, anchor: .top, proxy: proxy)
+                return
+            }
+        }
         let passed = tops.filter { $0.value <= 160 }
         if let current = passed.keys.max(),
            ids.indices.contains(current), current != index {
@@ -452,6 +478,27 @@ struct AnswerDetailView: View {
         } else if let top = tops[index], top < -56,
                   !titleCollapsed {
             titleCollapsed = true
+        }
+    }
+
+    /// 整屏吸附到目标段：吸附开始这一刻轻震一下。
+    private func snap(to target: Int, anchor: UnitPoint,
+                      proxy: ScrollViewProxy) {
+        snappingTo = target
+        index = target
+        titleCollapsed = false
+        if answerSwitchHaptic {
+            UIImpactFeedbackGenerator(style: .light)
+                .impactOccurred()
+        }
+        withAnimation(.easeInOut(duration: 0.35)) {
+            proxy.scrollTo(ids[target], anchor: anchor)
+        }
+        Task {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            if snappingTo == target {
+                snappingTo = nil
+            }
         }
     }
 
