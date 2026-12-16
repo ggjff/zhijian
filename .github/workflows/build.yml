@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        os: [macos-26, macos-26-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
@@ -45,6 +45,8 @@ jobs:
 
       - name: Archive (unsigned)
         run: |
+          VERSION="1.0.$(( ${{ github.run_number }} - 72 ))"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           xcodebuild archive \
             -project Zhijian.xcodeproj \
             -scheme Zhijian \
@@ -54,7 +56,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            MARKETING_VERSION=0.1.${{ github.run_number }}
+            MARKETING_VERSION=$VERSION
 
       - name: Package IPA
         run: |
@@ -74,7 +76,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v0.1.${{ github.run_number }}"
+          TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Zhijian.ipa --clobber
           else
@@ -122,20 +124,18 @@ jobs:
               notes = ""
 
           app = source["apps"][0]
-          # iconURL 带版本参数，避免 SideStore 按旧 URL 缓存旧图标
           app["iconURL"] = (
               f"https://raw.githubusercontent.com/{repo}/main/"
               f"Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png"
               f"?v={tag}"
           )
-          app["version"] = f"0.1.{run}"
+          app["version"] = tag.lstrip("v")
           app["buildVersion"] = run
           app["versionDate"] = now
           app["downloadURL"] = download
           app["size"] = size
-          # 只显示当前版本更新内容，历史版本保留在 versions 里
           current = {
-              "version": f"0.1.{run}",
+              "version": tag.lstrip("v"),
               "buildVersion": run,
               "date": now,
               "downloadURL": download,
@@ -161,3 +161,18 @@ jobs:
             git pull --rebase origin main || true
             git push || (git pull --rebase origin main && git push) || true
           fi
+
+      - name: Notify yezi-source
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          SOURCE_SYNC_TOKEN: ${{ secrets.SOURCE_SYNC_TOKEN }}
+        run: |
+          if [ -z "$SOURCE_SYNC_TOKEN" ]; then
+            echo "SOURCE_SYNC_TOKEN not set, skip"
+            exit 0
+          fi
+          curl -sS -f -X POST \
+            -H "Authorization: Bearer $SOURCE_SYNC_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/ggjff/yezi-source/dispatches \
+            -d '{"event_type":"app-released"}'
