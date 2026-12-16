@@ -309,6 +309,9 @@ struct MeView: View {
     /// 设置开关：记录浏览历史（默认开）。
     @AppStorage(BrowseHistory.enabledKey)
     private var recordBrowseHistory = true
+    /// 设置开关：回答切换吸附时震动（默认开）。
+    @AppStorage("answerSwitchHaptic")
+    private var answerSwitchHaptic = true
     @State private var cacheSize: Int64?
     @State private var showClearCacheConfirm = false
     @State private var clearingCache = false
@@ -505,6 +508,8 @@ struct MeView: View {
                 Toggle("显示热榜", isOn: $showHotList)
                     .tint(Theme.accent)
                 Toggle("显示搜索历史", isOn: $showSearchHistory)
+                    .tint(Theme.accent)
+                Toggle("回答切换震动", isOn: $answerSwitchHaptic)
                     .tint(Theme.accent)
                 Picker("缓存上限", selection: $cacheLimitMB) {
                     Text("100 MB").tag(100)
