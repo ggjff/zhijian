@@ -264,25 +264,30 @@ struct InlineVideoView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ZStack {
-                if let player {
-                    VideoPlayer(player: player)
-                } else {
-                    coverView
+            // 用 Color.clear 按容器宽度定尺寸，播放器/封面只做 overlay，
+            // 避免竖屏视频或大封面把宽度撑出屏幕、左右裁切。
+            Color.clear
+                .aspectRatio(aspect, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    ZStack {
+                        if let player {
+                            VideoPlayer(player: player)
+                        } else {
+                            coverView
+                        }
+                        if loading {
+                            ProgressView()
+                                .controlSize(.large)
+                                .tint(.white)
+                                .padding(14)
+                                .background(Color.black.opacity(0.45),
+                                            in: Circle())
+                        }
+                    }
                 }
-                if loading {
-                    ProgressView()
-                        .controlSize(.large)
-                        .tint(.white)
-                        .padding(14)
-                        .background(Color.black.opacity(0.45),
-                                    in: Circle())
-                }
-            }
-            .aspectRatio(aspect, contentMode: .fit)
-            .frame(maxWidth: .infinity)
-            .background(Color.black)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+                .background(Color.black)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
             if let error {
                 HStack(spacing: 10) {
                     Text(error)
@@ -345,6 +350,8 @@ struct InlineVideoView: View {
                         .shadow(radius: 6)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
