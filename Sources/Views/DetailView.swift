@@ -309,6 +309,8 @@ struct AnswerDetailView: View {
     /// 当前段落（滚动位置决定）的回答与互动状态，供浮动胶囊用。
     @State private var currentAnswer: Answer?
     @State private var collected = false
+    /// 已向收藏夹接口核实过收藏状态的回答，避免重复请求。
+    @State private var verifiedCollectedIDs: Set<String> = []
     @State private var voted = false
     @State private var voteCount = 0
     @State private var showCollectionPicker = false
@@ -760,6 +762,22 @@ struct AnswerDetailView: View {
         collected = answer?.isCollected ?? false
         voted = (answer?.relationship?.voting ?? 0) > 0
         voteCount = answer?.voteupCount ?? 0
+        // 回答接口的 is_favorited 经常不返回，已收藏也显示空心；
+        // 向收藏夹接口核实一次，以收藏夹状态为准。
+        if answer != nil, !collected, session.isLoggedIn,
+           !verifiedCollectedIDs.contains(currentID) {
+            verifiedCollectedIDs.insert(currentID)
+            let targetID = currentID
+            Task {
+                let folders = try? await session.api
+                    .collectionStatus(contentType: "answer",
+                                      contentID: targetID)
+                if folders?.contains(where: \.isFavorited) == true,
+                   currentID == targetID {
+                    collected = true
+                }
+            }
+        }
     }
 
     private func recordHistory(_ answer: Answer) {
@@ -1264,6 +1282,15 @@ struct ArticleDetailView: View {
             voted = (a.relationship?.voting ?? 0) > 0
             collected = a.isCollected
             voteCount = a.voteupCount
+            if !collected, session.isLoggedIn {
+                let folders = try? await session.api
+                    .collectionStatus(contentType: "article",
+                                      contentID: articleID)
+                if folders?.contains(where: \.isFavorited)
+                    == true {
+                    collected = true
+                }
+            }
             BrowseHistory.record(
                 kind: "article", contentID: articleID, title: a.title,
                 authorName: a.author?.name)
