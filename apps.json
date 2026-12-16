@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "85",
+      "buildVersion": "87",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.13/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.13",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.15/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.15",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1400101,
-      "version": "1.0.13",
-      "versionDate": "2026-12-16T06:23:54Z",
+      "size": 1402573,
+      "version": "1.0.15",
+      "versionDate": "2026-12-16T06:42:12Z",
       "versions": [
+        {
+          "version": "1.0.15",
+          "buildVersion": "87",
+          "date": "2026-12-16T06:42:12Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.15/Zhijian.ipa",
+          "size": 1402573,
+          "localizedDescription": "- 修复左右滑动切换不生效：改用可与滚动同时识别的横向手势\n- 左右滑动模式下不显示右边缘「下一个回答」按钮与段落间「上拉查看」"
+        },
         {
           "version": "1.0.13",
           "buildVersion": "85",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.46/Zhijian.ipa",
           "size": 1287850,
           "localizedDescription": "- 修复回答页上下滑动切换失效\n- 收藏先入默认收藏夹，浮窗可改选（3秒自动消失）；设置可设默认收藏夹\n- 回答切换动画优化：底部露出下一个回答预览，上拉自然接上\n- 回答页作者栏新增关注/取关按钮\n- 设置新增外观页（主题/字号/banner 图开关）"
-        },
-        {
-          "version": "0.1.45",
-          "buildVersion": "45",
-          "date": "2026-12-15T13:00:18Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.45/Zhijian.ipa",
-          "size": 1230265,
-          "localizedDescription": "- 去掉回答卡片视图设置\n- 回答页去掉底部收藏/评论行（用浮动胶囊）\n- 浮动胶囊图标改黑色\n- 修复评论图片显示为「查看图片」链接\n- 修复搜索结果顶部空白行"
         }
       ]
     }
