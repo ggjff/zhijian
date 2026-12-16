@@ -19,6 +19,7 @@ struct HistoryEntry: Codable, Identifiable, Hashable {
         case "article": return "文章"
         case "question": return "问题"
         case "pin": return "想法"
+        case "video": return "视频"
         default: return "内容"
         }
     }
@@ -36,6 +37,8 @@ struct HistoryEntry: Codable, Identifiable, Hashable {
             return .question(id: contentID)
         case "pin":
             return .pin(id: contentID, content: nil, author: nil)
+        case "video":
+            return .video(id: contentID)
         default:
             return .question(id: contentID)
         }

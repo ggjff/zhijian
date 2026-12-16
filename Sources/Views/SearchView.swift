@@ -210,11 +210,14 @@ struct SearchView: View {
             let objects = page.data.filter { item in
                 guard let obj = item.object else { return false }
                 let supported = ["answer", "article", "question",
-                                 "people", "member", "pin"]
+                                 "people", "member", "pin",
+                                 "zvideo", "video", "topic", "column"]
                 guard supported.contains(obj.type) else { return false }
                 let title = APIClient.plainText(obj.displayTitle)
                     .trimmingCharacters(in: .whitespacesAndNewlines)
-                let excerpt = APIClient.plainText(obj.excerpt ?? "")
+                let excerpt = APIClient.plainText(
+                    obj.excerpt ?? obj.content
+                        ?? APIClient.pinExcerptText(obj.pinSegments ?? []))
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 return !title.isEmpty || !excerpt.isEmpty
             }
@@ -256,11 +259,26 @@ struct SearchView: View {
         case "people", "member":
             push(.member(key: obj.urlToken ?? obj.id))
         case "pin":
-            push(.pin(id: obj.id, content: obj.content, author: obj.author))
+            push(.pin(id: obj.id,
+                      content: obj.content
+                        ?? obj.pinSegments.map(APIClient.pinHTML),
+                      author: obj.author))
         case "zvideo", "video":
             push(.video(id: obj.id))
+        case "topic":
+            if let u = URL(string: obj.url
+                ?? "https://www.zhihu.com/topic/\(obj.id)") {
+                LinkOpener(push: push).open(u)
+            }
+        case "column":
+            if let u = URL(string: obj.url
+                ?? "https://zhuanlan.zhihu.com/\(obj.id)") {
+                LinkOpener(push: push).open(u)
+            }
         default:
-            break
+            if let raw = obj.url, let u = URL(string: raw) {
+                LinkOpener(push: push).open(u)
+            }
         }
     }
 }
@@ -272,7 +290,12 @@ struct SearchRow: View {
         let obj = item.object
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(APIClient.plainText(obj?.displayTitle ?? ""))
+                Text(APIClient.plainText(
+                    (obj?.displayTitle.isEmpty == false)
+                        ? (obj?.displayTitle ?? "")
+                        : (obj?.excerpt ?? obj?.content
+                            ?? APIClient.pinExcerptText(
+                                obj?.pinSegments ?? []))))
                     .font(.headline)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
@@ -327,6 +350,15 @@ struct SearchRow: View {
                 }
                 .frame(width: 84, height: 63)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay {
+                    if obj?.type == "zvideo" || obj?.type == "video"
+                        || (obj?.pinSegments?
+                            .contains(where: \.isVideo) ?? false) {
+                        Image(systemName: "play.circle.fill")
+                            .foregroundStyle(.white.opacity(0.92))
+                            .shadow(radius: 4)
+                    }
+                }
             }
         }
         .padding(.vertical, 6)
@@ -342,7 +374,8 @@ struct SearchRow: View {
         case "pin": return "想法"
         case "zvideo", "video": return "视频"
         case "topic": return "话题"
-        default: return ""
+        case "column": return "专栏"
+        default: return "内容"
         }
     }
 }

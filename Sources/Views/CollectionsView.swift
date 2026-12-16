@@ -306,8 +306,9 @@ struct CollectionDetailView: View {
         card.voteCount = max(c.voteupCount, c.likeCount)
         card.commentCount = c.commentCount
         card.answerCount = c.answerCount
-        card.thumbnail = c.thumbnail
+        card.thumbnail = c.thumbnail ?? c.imageURL
         card.createdTime = c.createdTime
+        card.linkURL = c.url
         switch c.type {
         case "answer":
             card.kind = .answer
@@ -323,16 +324,38 @@ struct CollectionDetailView: View {
         case "pin":
             card.kind = .pin
             card.title = c.excerptTitle ?? c.title ?? ""
-            if card.excerpt.isEmpty, let text = c.contentText {
-                card.excerpt = APIClient.plainText(text)
+            if card.excerpt.isEmpty {
+                card.excerpt = APIClient.plainText(
+                    c.contentText
+                        ?? APIClient.pinExcerptText(c.pinSegments ?? []))
             }
             card.pinContent = c.contentText
                 ?? c.pinSegments.map(APIClient.pinHTML)
+            card.hasVideo = c.pinSegments?
+                .contains(where: \.isVideo) ?? false
+            if card.thumbnail == nil {
+                card.thumbnail = c.pinSegments?
+                    .first(where: { $0.videoCover != nil })?.videoCover
+            }
         case "zvideo", "video":
             card.kind = .video
             card.title = c.title ?? c.excerptTitle ?? ""
+        case "people", "member":
+            card.kind = .people
+            card.title = c.name ?? c.author?.name ?? ""
+            card.linkURL = c.url
+        case "topic":
+            card.kind = .topic
+            card.title = c.name ?? c.title ?? ""
+            card.linkURL = c.url
+                ?? "https://www.zhihu.com/topic/\(c.id)"
         default:
-            return nil
+            // 未知类型不丢：降级可点卡片（专栏/课程等）
+            card.kind = .unknown
+            card.title = c.title ?? c.excerptTitle ?? c.name ?? ""
+            if card.title.isEmpty && card.excerpt.isEmpty {
+                return nil
+            }
         }
         return card
     }

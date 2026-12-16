@@ -137,7 +137,7 @@ struct LinkOpener {
         if let route = ZhihuLink.route(for: url) {
             push(route)
         } else {
-            UIApplication.shared.open(url)
+            UIApplication.shared.open(ZhihuLink.unwrapped(url))
         }
     }
 }

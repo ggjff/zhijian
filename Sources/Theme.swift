@@ -33,7 +33,19 @@ enum Format {
 
 /// 知乎站内链接 -> 路由；外链返回 nil 走系统打开。
 enum ZhihuLink {
+    /// link.zhihu.com/?target= 跳转链解包为真实目标。
+    static func unwrapped(_ url: URL) -> URL {
+        guard url.host?.contains("link.zhihu.com") == true,
+              let comps = URLComponents(url: url,
+                                        resolvingAgainstBaseURL: false),
+              let target = comps.queryItems?
+                .first(where: { $0.name == "target" })?.value,
+              let real = URL(string: target) else { return url }
+        return real
+    }
+
     static func route(for url: URL) -> Route? {
+        let url = unwrapped(url)
         guard let host = url.host, host.contains("zhihu.com") else { return nil }
         let parts = url.path.split(separator: "/").map(String.init)
         // /question/{qid}/answer/{aid}

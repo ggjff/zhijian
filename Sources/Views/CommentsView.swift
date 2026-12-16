@@ -243,6 +243,7 @@ struct CommentContentView: View {
     @State private var viewerImage: String?
     /// 设置「正文字号」系数；变化时重新解析。
     @AppStorage(ReadingFont.scaleKey) private var fontScale = 1.0
+    @AppStorage(GIFSettingsKeys.autoplay) private var gifAutoplay = true
 
     init(html: String, baseStyle: UIFont.TextStyle, lineSpacing: CGFloat) {
         self.html = html
@@ -303,6 +304,31 @@ struct CommentContentView: View {
             commentImage(url)
         case .divider:
             Divider()
+        case .video(let id, let cover, let title):
+            Button {
+                if let u = URL(string: "https://www.zhihu.com/zvideo/\(id)") {
+                    LinkOpener(push: push).open(u)
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let cover {
+                        ZStack {
+                            CachedImage(url: cover, animated: false)
+                                .frame(maxWidth: 280)
+                            Image(systemName: "play.circle.fill")
+                                .font(.system(size: 40))
+                                .foregroundStyle(.white.opacity(0.92))
+                                .shadow(radius: 6)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    Label(title ?? "播放视频",
+                          systemImage: "play.circle.fill")
+                        .font(font).foregroundStyle(Theme.accent)
+                        .multilineTextAlignment(.leading)
+                }
+            }
+            .buttonStyle(.borderless)
         case .linkCard(let title, let url):
             Button {
                 if let u = URL(string: url) {
@@ -325,7 +351,21 @@ struct CommentContentView: View {
         Button {
             viewerImage = url
         } label: {
-            if let u = URL(string: url) {
+            if gifAutoplay {
+                // 评论图含 GIF：动图播放（非 GIF 数据静态显示）；
+                // 表情贴纸多为动图，一并播。
+                if isEmoji {
+                    AnimatedImageView(url: url, maxPixelSize: 160,
+                                      placeholderHeight: 28)
+                        .frame(height: 28)
+                } else {
+                    AnimatedImageView(url: url, maxPixelSize: 900,
+                                      placeholderHeight: 120)
+                        .frame(maxWidth: 280, maxHeight: 220,
+                               alignment: .leading)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+            } else if let u = URL(string: url) {
                 AsyncImage(url: u) { phase in
                     switch phase {
                     case .success(let image):

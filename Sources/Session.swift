@@ -236,6 +236,8 @@ enum FeedSnapshotStore {
         var hotValue: String?
         var rank: Int?
         var pinContent: String?
+        var hasVideo: Bool?
+        var linkURL: String?
     }
 
     private static func fileURL(tab: String, account: String) -> URL? {
@@ -259,7 +261,8 @@ enum FeedSnapshotStore {
                     questionID: c.questionID, voteCount: c.voteCount,
                     commentCount: c.commentCount, answerCount: c.answerCount,
                     followerCount: c.followerCount, thumbnail: c.thumbnail,
-                    hotValue: c.hotValue, rank: c.rank, pinContent: c.pinContent)
+                    hotValue: c.hotValue, rank: c.rank, pinContent: c.pinContent,
+                    hasVideo: c.hasVideo, linkURL: c.linkURL)
         }
         let snap = Snapshot(savedAt: Date(), cards: Array(dto))
         if let data = try? JSONEncoder().encode(snap) {
@@ -292,6 +295,8 @@ enum FeedSnapshotStore {
             card.hotValue = d.hotValue
             card.rank = d.rank
             card.pinContent = d.pinContent
+            card.hasVideo = d.hasVideo ?? false
+            card.linkURL = d.linkURL
             return card
         }
     }

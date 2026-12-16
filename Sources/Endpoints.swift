@@ -218,18 +218,42 @@ extension APIClient {
             card.kind = .pin
             card.id = "pin-\(t.id)"
             let segments = t.pinSegments ?? []
-            let text = segments.compactMap { $0.ownText ?? $0.content }
-                .joined(separator: "\n")
-            card.excerpt = Self.plainText(t.contentText ?? text)
+            card.excerpt = Self.plainText(
+                t.contentText ?? Self.pinExcerptText(segments))
             card.pinContent = t.contentText ?? Self.pinHTML(segments)
+            card.hasVideo = segments.contains(where: \.isVideo)
             if card.thumbnail == nil {
-                card.thumbnail = segments.first(where: { $0.thumbnail != nil })?.thumbnail
+                card.thumbnail = segments
+                    .first(where: { $0.videoCover != nil })?.videoCover
             }
         case "zvideo", "video":
             card.kind = .video
             card.id = "video-\(t.id)"
             card.title = t.title ?? t.excerptTitle ?? ""
             card.excerpt = Self.plainText(t.excerpt ?? "")
+        case "people", "member":
+            card.kind = .people
+            card.id = "people-\(t.id)"
+            card.title = t.name ?? t.author?.name ?? ""
+            card.excerpt = Self.plainText(
+                t.headline ?? t.excerpt ?? "")
+            if card.author == nil, let name = t.name {
+                card.author = Author(
+                    id: t.id, name: name, avatarURL: t.avatarURL,
+                    headline: t.headline, urlToken: t.urlToken,
+                    isFollowing: false)
+            }
+            card.thumbnail = card.thumbnail ?? t.avatarURL
+            card.linkURL = t.urlToken.map {
+                "https://www.zhihu.com/people/\($0)"
+            } ?? t.url
+        case "topic":
+            card.kind = .topic
+            card.id = "topic-\(t.id)"
+            card.title = t.name ?? t.title ?? ""
+            card.excerpt = Self.plainText(t.excerpt ?? "")
+            card.linkURL = t.url
+                ?? "https://www.zhihu.com/topic/\(t.id)"
         default:
             // 热榜条目：target 带 title_area/link
             if let title = t.titleArea?.text {
@@ -247,7 +271,21 @@ extension APIClient {
                 }
                 return card
             }
-            return nil
+            // 未知类型（专栏/课程/直播/圆桌等）不整条丢弃：
+            // 有标题或摘要就降级成可点卡片，点开走站内路由/外链。
+            let fallbackTitle = t.title ?? t.excerptTitle ?? t.name ?? ""
+            let fallbackExcerpt = Self.plainText(
+                t.excerpt ?? t.excerptNew ?? t.headline ?? "")
+            guard !t.id.isEmpty,
+                  !fallbackTitle.isEmpty || !fallbackExcerpt.isEmpty
+            else { return nil }
+            card.kind = .unknown
+            card.id = "\(t.type)-\(t.id)"
+            card.title = fallbackTitle
+            card.excerpt = fallbackExcerpt
+            card.linkURL = t.url ?? t.link?.url
+            card.answerCount = t.answerCount
+            card.followerCount = t.followerCount
         }
         if card.id.hasSuffix("-") || card.id.isEmpty { return nil }
         if FeedFilter.shouldFilter(Self.filterSignals(item, target: t,
@@ -286,20 +324,67 @@ extension APIClient {
         return s
     }
 
+    /// pin 摘要文本：只取文本段，视频/图片段的 id、URL 不进正文。
+    static func pinExcerptText(
+        _ segments: [RawFeedTarget.PinSegment]) -> String {
+        segments.compactMap { s -> String? in
+            if s.isVideo || s.type == "image" { return nil }
+            if let text = s.ownText ?? s.title ?? s.name,
+               !text.isEmpty { return text }
+            // content 若是 URL/纯数字 id 不进摘要
+            guard let content = s.content, !content.isEmpty,
+                  !content.hasPrefix("http"),
+                  !content.allSatisfy(\.isNumber) else { return nil }
+            return content
+        }.joined(separator: "\n")
+    }
+
     static func pinHTML(_ segments: [RawFeedTarget.PinSegment]) -> String {
         var html = ""
         for s in segments {
+            if s.isVideo {
+                // 封面 + 播放链接，点击走站内路由进 VideoView
+                // （ZhihuLink 认 /zvideo/{id}）
+                let href = s.videoID.map {
+                    "https://www.zhihu.com/zvideo/\($0)"
+                } ?? s.url ?? s.nestedVideoURL
+                if let href {
+                    if let cover = s.videoCover {
+                        html += "<p><a href=\"\(href)\">"
+                            + "<img src=\"\(cover)\"></a></p>"
+                    }
+                    let label = s.ownText.flatMap {
+                        $0.isEmpty ? nil : $0
+                    } ?? "播放视频"
+                    html += "<p><a href=\"\(href)\">▶ \(label)</a></p>"
+                }
+                continue
+            }
             switch s.type {
             case "image":
                 if let u = s.url ?? s.thumbnail {
                     html += "<p><img src=\"\(u)\"></p>"
                 }
-            case "link":
-                if let u = s.url {
-                    html += "<p><a href=\"\(u)\">\(s.ownText ?? u)</a></p>"
-                }
             default:
-                if let text = s.ownText ?? s.content, !text.isEmpty {
+                // link/topic/vote/引用卡/未知类型：有链接渲染链接，
+                // 有封面渲染图，有文本渲染文本，整段不丢。
+                let label = [s.ownText, s.title, s.name]
+                    .compactMap { $0 }
+                    .first(where: { !$0.isEmpty })
+                if let u = s.url, !u.isEmpty {
+                    if let thumb = s.thumbnail ?? s.cover {
+                        html += "<p><a href=\"\(u)\">"
+                            + "<img src=\"\(thumb)\"></a></p>"
+                    }
+                    html += "<p><a href=\"\(u)\">\(label ?? u)</a></p>"
+                } else if let thumb = s.thumbnail ?? s.cover {
+                    html += "<p><img src=\"\(thumb)\"></p>"
+                    if let label {
+                        html += "<p>\(label)</p>"
+                    }
+                } else if let text = label ?? s.content,
+                          !text.isEmpty,
+                          !text.allSatisfy(\.isNumber) {
                     html += "<p>\(text)</p>"
                 }
             }
@@ -464,6 +549,55 @@ extension APIClient {
             return try await get(ZhihuURL.v4("/zvideos/\(id)"),
                                  auth: .guest)
         }
+    }
+
+    /// 想法详情（通知/历史/站内链接进来时无正文，靠此拉取）。
+    /// 返回形状按 RawFeedTarget 容错解析（content segment 数组）。
+    func pin(id: String) async throws -> RawFeedTarget {
+        do {
+            return try await get(ZhihuURL.v4("/pins/\(id)"))
+        } catch let e as APIError where e.isRiskControl {
+            return try await get(ZhihuURL.v4("/pins/\(id)"),
+                                 auth: .guest)
+        }
+    }
+
+    /// 用户的想法列表（个人页「想法」tab）。
+    func memberPins(
+        key: String, offset: Int
+    ) async throws -> ListResponse<RawFeedTarget> {
+        let encoded = key.addingPercentEncoding(
+            withAllowedCharacters: .urlPathAllowed) ?? key
+        let url = ZhihuURL.v4("/members/\(encoded)/pins", [
+            ("limit", "20"), ("offset", String(offset)),
+        ])
+        do {
+            return try await get(url)
+        } catch let e as APIError where e.isRiskControl {
+            return try await get(url, auth: .guest)
+        }
+    }
+
+    /// RawFeedTarget pin -> 卡片（个人页想法列表用）。
+    static func pinCard(from t: RawFeedTarget) -> FeedCard? {
+        guard !t.id.isEmpty else { return nil }
+        var card = FeedCard(id: "pin-\(t.id)", kind: .pin)
+        card.author = t.author
+        card.voteCount = max(t.voteupCount, t.likeCount)
+        card.commentCount = t.commentCount
+        card.thumbnail = t.thumbnail ?? t.imageURL
+        card.createdTime = t.createdTime != 0 ? t.createdTime : t.created
+        let segments = t.pinSegments ?? []
+        card.excerpt = plainText(
+            t.contentText ?? pinExcerptText(segments))
+        card.pinContent = t.contentText ?? pinHTML(segments)
+        card.hasVideo = segments.contains(where: \.isVideo)
+        if card.thumbnail == nil {
+            card.thumbnail = segments
+                .first(where: { $0.videoCover != nil })?.videoCover
+                ?? segments.first(where: { $0.thumbnail != nil })?.thumbnail
+        }
+        return card
     }
 
     // MARK: 评论

@@ -49,11 +49,17 @@ struct CountLabel: View {
 }
 
 /// 正文图：按宽度自适应，加载中占位。
+/// GIF 自动播放开启时走 AnimatedImageView（按数据嗅探，非 GIF 静态显示）；
+/// 视频封面等传 animated: false 保持静态。
 struct CachedImage: View {
     let url: String
+    var animated: Bool = true
+    @AppStorage(GIFSettingsKeys.autoplay) private var gifAutoplay = true
 
     var body: some View {
-        if let u = URL(string: url) {
+        if animated && gifAutoplay {
+            AnimatedImageView(url: url)
+        } else if let u = URL(string: url) {
             AsyncImage(url: u) { phase in
                 switch phase {
                 case .success(let image):
@@ -87,11 +93,31 @@ struct ImageViewer: View {
     @Environment(\.dismiss) private var dismiss
     @State private var scale: CGFloat = 1
     @State private var lastScale: CGFloat = 1
+    @AppStorage(GIFSettingsKeys.autoplay) private var gifAutoplay = true
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if let u = URL(string: url) {
+            if gifAutoplay {
+                // 全屏看图同样播 GIF（非 GIF 数据静态显示），可缩放。
+                AnimatedImageView(url: url, maxPixelSize: 2048,
+                                  placeholderHeight: 240,
+                                  pausesOffscreen: false)
+                    .scaleEffect(scale)
+                    .gesture(
+                        MagnifyGesture()
+                            .onChanged { value in
+                                scale = max(1, lastScale * value.magnification)
+                            }
+                            .onEnded { _ in lastScale = scale }
+                    )
+                    .onTapGesture(count: 2) {
+                        withAnimation {
+                            scale = scale > 1 ? 1 : 2.5
+                            lastScale = scale
+                        }
+                    }
+            } else if let u = URL(string: url) {
                 AsyncImage(url: u) { phase in
                     switch phase {
                     case .success(let image):

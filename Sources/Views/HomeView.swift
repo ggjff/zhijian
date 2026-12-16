@@ -282,7 +282,7 @@ struct FeedCardRow: View {
                         .frame(width: 96, height: 72)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .overlay {
-                            if card.kind == .video {
+                            if card.kind == .video || card.hasVideo {
                                 Image(systemName: "play.circle.fill")
                                     .font(.title2)
                                     .foregroundStyle(.white.opacity(0.92))
@@ -387,8 +387,17 @@ struct FeedCardRow: View {
             push(.pin(id: rawID, content: card.pinContent, author: card.author))
         case .video:
             push(.video(id: rawID))
+        case .people:
+            if let key = card.author?.profileKey {
+                push(.member(key: key))
+            } else if let raw = card.linkURL, let u = URL(string: raw) {
+                LinkOpener(push: push).open(u)
+            }
         default:
-            break
+            // topic/unknown 降级卡片：站内路由或外链打开，不点不动
+            if let raw = card.linkURL, let u = URL(string: raw) {
+                LinkOpener(push: push).open(u)
+            }
         }
     }
 }

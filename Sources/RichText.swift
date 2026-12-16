@@ -11,6 +11,7 @@ enum RichBlock: Identifiable, Sendable {
     case image(url: String, caption: String?)
     case divider
     case linkCard(title: String, url: String)
+    case video(id: String, cover: String?, title: String?)
 
     var id: String {
         switch self {
@@ -22,6 +23,7 @@ enum RichBlock: Identifiable, Sendable {
         case .image(let u, _): return "img-\(u)"
         case .divider: return "divider"
         case .linkCard(_, let u): return "card-\(u)"
+        case .video(let id, _, _): return "video-\(id)"
         }
     }
 }
@@ -32,6 +34,11 @@ enum RichTextParser {
         var italic = false
         var link: URL?
         var code = false
+        var underline = false
+        var strikethrough = false
+        var highlight = false
+        var baseline: Double = 0
+        var small = false
     }
 
     /// 把 HTML 切成块。实现思路：先按块级标签切分，再逐块做行内解析。
@@ -43,7 +50,10 @@ enum RichTextParser {
         rest = rest.replacingOccurrences(of: "\r\n", with: "\n")
 
         let blockTags = ["p", "h1", "h2", "h3", "h4", "h5", "h6",
-                         "blockquote", "pre", "figure", "hr", "ul", "ol", "div"]
+                         "blockquote", "pre", "figure", "hr", "ul", "ol",
+                         "div", "table", "video", "audio", "details",
+                         "section", "article", "main", "header",
+                         "footer", "nav", "aside", "summary"]
         var buffer = ""
         var i = rest.startIndex
         var listCounter = 0
@@ -101,10 +111,32 @@ enum RichTextParser {
                     listCounter += 1
                     let contentStart = rest.index(after: close)
                     if let (inner, after) = extractInner(rest, from: contentStart, tag: "li") {
-                        let attr = inline(inner, fontScale: fontScale, baseStyle: baseStyle)
-                        if !attr.characters.isEmpty {
-                            blocks.append(.listItem(attr, ordered: inOrderedList,
-                                                    index: listCounter))
+                        // li 里可能嵌图片/视频/链接卡：先切块，
+                        // 文本段变列表项，媒体块原样保留不丢。
+                        let sub = parse(inner, fontScale: fontScale,
+                                        baseStyle: baseStyle)
+                        if sub.isEmpty {
+                            let attr = inline(inner, fontScale: fontScale,
+                                              baseStyle: baseStyle)
+                            if !attr.characters.isEmpty {
+                                blocks.append(.listItem(
+                                    attr, ordered: inOrderedList,
+                                    index: listCounter))
+                            }
+                        } else {
+                            for b in sub {
+                                switch b {
+                                case .paragraph(let s), .heading(let s, _),
+                                     .quote(let s), .listItem(let s, _, _):
+                                    if !s.characters.isEmpty {
+                                        blocks.append(.listItem(
+                                            s, ordered: inOrderedList,
+                                            index: listCounter))
+                                    }
+                                default:
+                                    blocks.append(b)
+                                }
+                            }
                         }
                         i = after
                         continue
@@ -127,6 +159,7 @@ enum RichTextParser {
             }
         }
         flushBuffer()
+        blocks = mergeAdjacentVideos(blocks)
         if blocks.isEmpty {
             // 解析失败降级为纯文本，绝不白屏
             let text = decodeEntities(stripTags(html))
@@ -136,6 +169,26 @@ enum RichTextParser {
             }
         }
         return blocks
+    }
+
+
+    /// 封面锚点与标题锚点常是同视频的两个 <a>，相邻同 id 合并为一块。
+    private static func mergeAdjacentVideos(
+        _ blocks: [RichBlock]) -> [RichBlock] {
+        var out: [RichBlock] = []
+        for b in blocks {
+            if case .video(let id, let cover, let title) = b,
+               let last = out.last,
+               case .video(let lastID, let lastCover, let lastTitle) = last,
+               lastID == id {
+                out[out.count - 1] = .video(
+                    id: id, cover: lastCover ?? cover,
+                    title: lastTitle ?? title)
+            } else {
+                out.append(b)
+            }
+        }
+        return out
     }
 
     private static func appendBlock(
@@ -165,8 +218,12 @@ enum RichTextParser {
                         merged = AttributedString()
                     }
                     blocks.append(.image(url: u, caption: cap))
-                default:
-                    break
+                case .video, .linkCard, .listItem, .code, .divider:
+                    if !merged.characters.isEmpty {
+                        blocks.append(.quote(merged))
+                        merged = AttributedString()
+                    }
+                    blocks.append(b)
                 }
             }
             if !merged.characters.isEmpty {
@@ -177,14 +234,93 @@ enum RichTextParser {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty { blocks.append(.code(text)) }
         case "figure":
-            if let img = firstImage(in: inner) {
-                blocks.append(.image(url: img.url, caption: img.caption))
+            // 多图/图+文都保留：切块处理（视频锚点、图片、figcaption 文本）
+            appendInlineBlocks(inner, fontScale: fontScale,
+                               baseStyle: baseStyle, into: &blocks)
+        case "table":
+            let text = tableText(inner)
+            if !text.isEmpty { blocks.append(.code(text)) }
+        case "video", "audio":
+            // <video src/poster> 或内层 <source src>：降级播放链接
+            let src = attrs["src"] ?? sourceSrc(inner)
+            let poster = attrs["poster"]
+            if let id = videoID(fromURL: src ?? "")
+                ?? attrs["data-zvideo-id"] ?? attrs["data-video-id"] {
+                blocks.append(.video(id: id, cover: poster, title: nil))
+            } else if let src, !src.isEmpty {
+                if let poster {
+                    blocks.append(.image(url: normalizeImageURL(poster),
+                                         caption: nil))
+                }
+                blocks.append(.linkCard(
+                    title: tag == "video" ? "▶ 播放视频" : "▶ 播放音频",
+                    url: normalizeImageURL(src)))
             } else {
-                appendInlineBlocks(inner, fontScale: fontScale, baseStyle: baseStyle, into: &blocks)
+                appendInlineBlocks(inner, fontScale: fontScale,
+                                   baseStyle: baseStyle, into: &blocks)
             }
+        case "details", "section", "article", "main", "header",
+             "footer", "nav", "aside", "summary":
+            // 容器标签递归切块，内部 p/img/video 不丢
+            blocks.append(contentsOf: parse(
+                inner, fontScale: fontScale, baseStyle: baseStyle))
         default: // p / div
             appendInlineBlocks(inner, fontScale: fontScale, baseStyle: baseStyle, into: &blocks)
         }
+    }
+
+    /// 表格降级为等宽文本：行换行、单元格以 | 分隔。
+    private static func tableText(_ html: String) -> String {
+        var rows: [String] = []
+        var rest = html
+        while let tr = findTag(rest, name: "tr") {
+            let after = tr.upperBound
+            guard let (inner, next) = extractInner(rest, from: after,
+                                                   tag: "tr") else {
+                break
+            }
+            var cells: [String] = []
+            var cellRest = inner
+            while true {
+                let td = findTag(cellRest, name: "td")
+                let th = findTag(cellRest, name: "th")
+                let pick: (Range<String.Index>, String)?
+                switch (td, th) {
+                case let (a?, b?):
+                    pick = a.lowerBound <= b.lowerBound ? (a, "td") : (b, "th")
+                case let (a?, nil): pick = (a, "td")
+                case let (nil, b?): pick = (b, "th")
+                case (nil, nil): pick = nil
+                }
+                guard let (range, name) = pick,
+                      let (cellInner, cellNext) = extractInner(
+                        cellRest, from: range.upperBound, tag: name)
+                else { break }
+                let text = decodeEntities(stripTags(cellInner))
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                cells.append(text)
+                cellRest = String(cellRest[cellNext...])
+            }
+            if cells.isEmpty {
+                let text = decodeEntities(stripTags(inner))
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty { rows.append(text) }
+            } else {
+                rows.append(cells.joined(separator: " | "))
+            }
+            rest = String(rest[next...])
+        }
+        if rows.isEmpty {
+            return decodeEntities(stripTags(html))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return rows.joined(separator: "\n")
+    }
+
+    private static func sourceSrc(_ html: String) -> String? {
+        guard let r = findTag(html, name: "source") else { return nil }
+        return parseTag(String(html[r].dropFirst().dropLast()))
+            .attrs["src"]
     }
 
     /// 一段 HTML 里混着文本和图片/链接卡时，按图切开。
@@ -198,6 +334,18 @@ enum RichTextParser {
         while true {
             let imgRange = findTag(rest, name: "img")
             let anchor = findImageAnchor(rest)
+            let video = findVideoAnchor(rest)
+            // 视频锚点（含封面 img）优先于其内部的 img/图片锚点
+            if let video,
+               imgRange == nil || video.range.lowerBound <= imgRange!.lowerBound,
+               anchor == nil || video.range.lowerBound <= anchor!.range.lowerBound {
+                let before = String(rest[..<video.range.lowerBound])
+                appendParagraph(before, fontScale: fontScale, baseStyle: baseStyle, into: &blocks)
+                blocks.append(.video(id: video.id, cover: video.cover,
+                                     title: video.title))
+                rest = String(rest[video.range.upperBound...])
+                continue
+            }
             // 取位置更靠前的一个
             let useAnchor: Bool
             switch (imgRange, anchor) {
@@ -293,6 +441,79 @@ enum RichTextParser {
         return nil
     }
 
+
+    /// 找第一个指向视频的 <a>：href 含 /zvideo/{id} 或 /video/{id}
+    /// （可包裹封面 img），或 class 含 video-box / data-draft-type=video
+    /// 且带 data-draft-id。封面取内层 img，标题取 data-draft-title 或链接文字。
+    private static func findVideoAnchor(
+        _ html: String
+    ) -> (range: Range<String.Index>, id: String, cover: String?,
+          title: String?)? {
+        var searchFrom = html.startIndex
+        while let lt = html[searchFrom...].firstIndex(of: "<") {
+            guard let gt = html[lt...].firstIndex(of: ">") else { return nil }
+            let inner = String(html[html.index(after: lt)..<gt])
+            let parsed = parseTag(inner)
+            let afterOpen = html.index(after: gt)
+            guard parsed.name == "a", !parsed.isClosing else {
+                searchFrom = afterOpen
+                continue
+            }
+            guard let closeStart = html[afterOpen...]
+                    .range(of: "</a>", options: .caseInsensitive)?.lowerBound,
+                  let closeEnd = html[closeStart...].firstIndex(of: ">")
+            else {
+                searchFrom = afterOpen
+                continue
+            }
+            let range = lt..<html.index(after: closeEnd)
+            let href = parsed.attrs["href"].map(decodeEntities) ?? ""
+            let classes = (parsed.attrs["class"] ?? "").lowercased()
+            let draftType = (parsed.attrs["data-draft-type"] ?? "")
+                .lowercased()
+            var id = videoID(fromURL: href)
+            if id == nil,
+               classes.contains("video")
+                   || draftType == "video" || draftType == "zvideo" {
+                id = parsed.attrs["data-draft-id"]
+                    ?? parsed.attrs["data-video-id"]
+                    ?? parsed.attrs["data-zvideo-id"]
+            }
+            guard let id, !id.isEmpty else {
+                searchFrom = range.upperBound
+                continue
+            }
+            let innerHTML = String(html[afterOpen..<closeStart])
+            let cover = firstImage(in: innerHTML)?.url
+            var title = parsed.attrs["data-draft-title"]
+                .map(decodeEntities)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if title?.isEmpty != false {
+                let text = decodeEntities(stripTags(innerHTML))
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let cleaned = text.hasPrefix("▶")
+                    ? String(text.dropFirst())
+                        .trimmingCharacters(in: .whitespaces)
+                    : text
+                title = cleaned.isEmpty ? nil : cleaned
+            }
+            return (range, id, cover, title)
+        }
+        return nil
+    }
+
+    /// 从 URL 抠 /zvideo/{id} 或 /video/{id}（相对路径也认）。
+    private static func videoID(fromURL url: String) -> String? {
+        let path = URL(string: url)?.path ?? url
+        let parts = path.split(separator: "/").map(String.init)
+        for (i, part) in parts.enumerated()
+        where (part == "zvideo" || part == "video") && i + 1 < parts.count {
+            let id = parts[i + 1]
+            if id.allSatisfy({ $0.isNumber }) { return id }
+        }
+        return nil
+    }
+
     private static func isDirectImageURL(_ url: String) -> Bool {
         guard let parsed = URL(string: url),
               let host = parsed.host?.lowercased() else { return false }
@@ -340,6 +561,15 @@ enum RichTextParser {
         return (normalizeImageURL(src), caption)
     }
 
+    /// 相对链接补全为知乎站内绝对链接；协议相对补 https。
+    static func normalizedLinkURL(_ href: String) -> URL? {
+        var s = decodeEntities(href)
+            .trimmingCharacters(in: .whitespaces)
+        if s.hasPrefix("//") { s = "https:" + s }
+        if s.hasPrefix("/") { s = "https://www.zhihu.com" + s }
+        return URL(string: s)
+    }
+
     static func normalizeImageURL(_ src: String) -> String {
         var s = decodeEntities(src)
         if s.hasPrefix("//") { s = "https:" + s }
@@ -370,6 +600,18 @@ enum RichTextParser {
             if style.code {
                 piece.font = ReadingFont.font(baseStyle, scale: fontScale, design: .monospaced)
                 piece.backgroundColor = Color.secondary.opacity(0.15)
+            }
+            if style.small {
+                piece.font = ReadingFont.font(.footnote, scale: fontScale,
+                                              weight: style.bold ? .bold : .regular)
+            }
+            if style.underline { piece.underlineStyle = .single }
+            if style.strikethrough { piece.strikethroughStyle = .single }
+            if style.highlight {
+                piece.backgroundColor = Color.yellow.opacity(0.35)
+            }
+            if style.baseline != 0 {
+                piece.baselineOffset = CGFloat(style.baseline)
             }
             if let link = style.link {
                 piece.link = link
@@ -407,18 +649,60 @@ enum RichTextParser {
                         style = styleStack.popLast() ?? InlineStyle()
                     } else {
                         styleStack.append(style)
-                        if let href = parsed.attrs["href"],
-                           let url = URL(string: decodeEntities(href)) {
-                            style.link = url
+                        if let href = parsed.attrs["href"] {
+                            style.link = normalizedLinkURL(href)
                         }
+                    }
+                case "u", "ins":
+                    if parsed.isClosing {
+                        style = styleStack.popLast() ?? InlineStyle()
+                    } else {
+                        styleStack.append(style); style.underline = true
+                    }
+                case "s", "del", "strike":
+                    if parsed.isClosing {
+                        style = styleStack.popLast() ?? InlineStyle()
+                    } else {
+                        styleStack.append(style)
+                        style.strikethrough = true
+                    }
+                case "mark":
+                    if parsed.isClosing {
+                        style = styleStack.popLast() ?? InlineStyle()
+                    } else {
+                        styleStack.append(style); style.highlight = true
+                    }
+                case "sup":
+                    if parsed.isClosing {
+                        style = styleStack.popLast() ?? InlineStyle()
+                    } else {
+                        styleStack.append(style)
+                        style.baseline = 6; style.small = true
+                    }
+                case "sub":
+                    if parsed.isClosing {
+                        style = styleStack.popLast() ?? InlineStyle()
+                    } else {
+                        styleStack.append(style)
+                        style.baseline = -3; style.small = true
+                    }
+                case "small":
+                    if parsed.isClosing {
+                        style = styleStack.popLast() ?? InlineStyle()
+                    } else {
+                        styleStack.append(style); style.small = true
                     }
                 case "br":
                     result += AttributedString("\n")
                 case "img":
-                    // 行内公式图等：用 alt 文本占位
-                    if let alt = parsed.attrs["alt"], !alt.isEmpty {
-                        var piece = AttributedString(decodeEntities(alt))
-                        piece.font = ReadingFont.font(baseStyle, scale: fontScale).italic()
+                    // 行内公式图等：alt / data-tex 文本占位，不丢公式
+                    let formula = parsed.attrs["data-tex"]
+                        ?? parsed.attrs["alt"]
+                    if let formula, !formula.isEmpty {
+                        var piece = AttributedString(
+                            decodeEntities(formula))
+                        piece.font = ReadingFont.font(
+                            baseStyle, scale: fontScale).italic()
                         result += piece
                     }
                 default:
@@ -666,6 +950,42 @@ struct RichTextView: View {
             }
         case .divider:
             Divider().padding(.vertical, 4)
+        case .video(let id, let cover, let title):
+            Button {
+                if let u = URL(string: "https://www.zhihu.com/zvideo/\(id)") {
+                    onOpenURL(u)
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let cover {
+                        ZStack {
+                            CachedImage(url: cover, animated: false)
+                                .frame(maxWidth: .infinity)
+                            Image(systemName: "play.circle.fill")
+                                .font(.system(size: 52))
+                                .foregroundStyle(.white.opacity(0.92))
+                                .shadow(radius: 6)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    HStack(spacing: 8) {
+                        Image(systemName: "play.circle.fill")
+                            .foregroundStyle(Theme.accent)
+                        Text(title ?? "播放视频")
+                            .font(ReadingFont.font(.subheadline,
+                                                   scale: fontScale))
+                            .multilineTextAlignment(.leading)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(cover == nil ? 12 : 0)
+                    .background(cover == nil
+                        ? Color.secondary.opacity(0.1) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
+            .buttonStyle(.plain)
         case .linkCard(let title, let url):
             Button {
                 if let u = URL(string: url) { onOpenURL(u) }

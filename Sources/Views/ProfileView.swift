@@ -7,13 +7,16 @@ struct ProfileView: View {
     @State private var member: Member?
     @State private var error: String?
     @State private var following = false
-    @State private var tab = 0  // 0 回答 1 文章
+    @State private var tab = 0  // 0 回答 1 文章 2 想法
     @State private var answers: [Answer] = []
     @State private var articles: [Article] = []
+    @State private var pinCards: [FeedCard] = []
     @State private var answersOffset = 0
     @State private var articlesOffset = 0
+    @State private var pinsOffset = 0
     @State private var answersEnd = false
     @State private var articlesEnd = false
+    @State private var pinsEnd = false
     @State private var loading = false
 
     var body: some View {
@@ -27,6 +30,7 @@ struct ProfileView: View {
                         Picker("内容", selection: $tab) {
                             Text("回答").tag(0)
                             Text("文章").tag(1)
+                            Text("想法").tag(2)
                         }
                         .pickerStyle(.segmented)
                         .listRowSeparator(.hidden)
@@ -59,7 +63,7 @@ struct ProfileView: View {
                                 EmptyStateView(text: "暂无回答")
                                     .frame(height: 120)
                             }
-                        } else {
+                        } else if tab == 1 {
                             ForEach(articles) { article in
                                 Button {
                                     push(.article(id: article.id))
@@ -95,6 +99,21 @@ struct ProfileView: View {
                                 EmptyStateView(text: "暂无文章")
                                     .frame(height: 120)
                             }
+                        } else {
+                            ForEach(pinCards) { card in
+                                FeedCardRow(card: card)
+                                    .onAppear {
+                                        if card.id == pinCards.last?.id {
+                                            Task {
+                                                await loadPins(first: false)
+                                            }
+                                        }
+                                    }
+                            }
+                            if pinCards.isEmpty && !loading {
+                                EmptyStateView(text: "暂无想法")
+                                    .frame(height: 120)
+                            }
                         }
                         if loading {
                             LoadMoreFooter()
@@ -116,6 +135,9 @@ struct ProfileView: View {
             Task {
                 if newTab == 1 && articles.isEmpty {
                     await loadArticles(first: true)
+                }
+                if newTab == 2 && pinCards.isEmpty {
+                    await loadPins(first: true)
                 }
             }
         }
@@ -234,6 +256,29 @@ struct ProfileView: View {
             articlesEnd = page.paging?.isEnd ?? true
         } catch {
             articlesEnd = true
+        }
+    }
+
+    private func loadPins(first: Bool) async {
+        guard !loading else { return }
+        if !first && pinsEnd { return }
+        loading = true
+        defer { loading = false }
+        do {
+            let page = try await session.api.memberPins(
+                key: memberKey, offset: first ? 0 : pinsOffset)
+            let cards = page.data.compactMap(APIClient.pinCard(from:))
+            if first {
+                pinCards = cards
+                pinsOffset = page.data.count
+            } else {
+                let known = Set(pinCards.map(\.id))
+                pinCards += cards.filter { !known.contains($0.id) }
+                pinsOffset += page.data.count
+            }
+            pinsEnd = page.paging?.isEnd ?? true
+        } catch {
+            pinsEnd = true
         }
     }
 
@@ -425,7 +470,7 @@ struct MeView: View {
                 NavigationLink {
                     VideoSettingsView()
                 } label: {
-                    Text("视频")
+                    Text("视频与 GIF")
                 }
                 if session.isLoggedIn {
                     Picker("默认收藏夹",
@@ -805,12 +850,14 @@ struct AboutView: View {
     }
 }
 
-/// 视频设置：默认清晰度 + 是否自动播放。
+/// 视频设置：默认清晰度 + 是否自动播放；GIF 动图自动播放开关也在此。
 struct VideoSettingsView: View {
     @AppStorage(VideoSettingsKeys.quality)
     private var quality = "hd"
     @AppStorage(VideoSettingsKeys.autoplay)
     private var autoplay = false
+    @AppStorage(GIFSettingsKeys.autoplay)
+    private var gifAutoplay = true
 
     var body: some View {
         List {
@@ -826,8 +873,14 @@ struct VideoSettingsView: View {
             } footer: {
                 Text("打开视频页时按默认清晰度播放；该清晰度不存在时自动用最接近的。播放页里临时切换清晰度会同步更新这里。关闭自动播放后需点按播放。")
             }
+            Section {
+                Toggle("GIF 自动播放", isOn: $gifAutoplay)
+                    .tint(Theme.accent)
+            } footer: {
+                Text("正文、想法与评论里的 GIF 动图自动循环播放；关闭后只显示静态首帧。")
+            }
         }
-        .navigationTitle("视频")
+        .navigationTitle("视频与 GIF")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
     }

@@ -171,6 +171,10 @@ struct VideoDetailView: View {
         do {
             let loaded = try await session.api.zvideo(id: videoID)
             video = loaded
+            BrowseHistory.record(
+                kind: "video", contentID: videoID,
+                title: loaded.title.isEmpty ? "视频" : loaded.title,
+                authorName: loaded.author?.name)
             // 按设置里的默认清晰度，没有该档时取最接近的
             let order = ["fhd", "hd", "sd", "ld"]
             let start = order.firstIndex(of: preferredQuality) ?? 1

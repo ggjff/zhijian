@@ -807,7 +807,8 @@ struct AnswerSectionView: View {
                     AuthorHeader(author: answer.author,
                                  time: answer.createdTime,
                                  showFollowButton: true)
-                    RichTextView(html: answer.content) { url in
+                    RichTextView(html: answer.content.isEmpty
+                                 ? answer.excerpt : answer.content) { url in
                         LinkOpener(push: push).open(url)
                     }
                     // IP 属地行：页码小字紧跟在属地右边；
@@ -906,7 +907,9 @@ struct ArticleDetailView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         Text(article.title).font(.title3.bold())
                         AuthorHeader(author: article.author, time: article.created)
-                        RichTextView(html: article.content) { url in
+                        RichTextView(html: article.content.isEmpty
+                                     ? article.excerpt
+                                     : article.content) { url in
                             LinkOpener(push: push).open(url)
                         }
                         DetailActionBar(
@@ -1021,17 +1024,31 @@ struct PinDetailView: View {
     var content: String?
     var author: Author?
     @Environment(\.pushRoute) private var push
+    @Environment(SessionStore.self) private var session
+    @State private var fetchedContent: String?
+    @State private var fetchedAuthor: Author?
+    @State private var loading = false
+    @State private var loadFailed = false
+
+    private var displayContent: String? {
+        if let content, !content.isEmpty { return content }
+        return fetchedContent
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                AuthorHeader(author: author)
-                if let content, !content.isEmpty {
-                    RichTextView(html: content) { url in
+                AuthorHeader(author: author ?? fetchedAuthor)
+                if let displayContent, !displayContent.isEmpty {
+                    RichTextView(html: displayContent) { url in
                         LinkOpener(push: push).open(url)
                     }
-                } else {
+                } else if loading {
+                    LoadingView()
+                } else if loadFailed {
                     EmptyStateView(text: "想法内容加载失败")
+                } else {
+                    LoadingView()
                 }
                 Button {
                     push(.comments(resource: "pins", id: pinID, count: 0))
@@ -1045,6 +1062,43 @@ struct PinDetailView: View {
         .navigationTitle("想法")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
+        .task { await loadIfNeeded() }
+    }
+
+    /// 通知/历史/站内链接进来时没有正文，拉想法详情补齐；
+    /// 有正文时也记一条浏览历史。
+    private func loadIfNeeded() async {
+        if let displayContent, !displayContent.isEmpty {
+            recordHistory(html: displayContent,
+                          authorName: author?.name)
+            return
+        }
+        guard !loading else { return }
+        loading = true
+        defer { loading = false }
+        do {
+            let target = try await session.api.pin(id: pinID)
+            fetchedAuthor = target.author
+            let html = target.contentText
+                ?? APIClient.pinHTML(target.pinSegments ?? [])
+            fetchedContent = html.isEmpty ? nil : html
+            loadFailed = fetchedContent == nil
+            if let fetchedContent {
+                recordHistory(html: fetchedContent,
+                              authorName: target.author?.name)
+            }
+        } catch {
+            loadFailed = true
+        }
+    }
+
+    private func recordHistory(html: String, authorName: String?) {
+        let title = APIClient.plainText(html)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        BrowseHistory.record(
+            kind: "pin", contentID: pinID,
+            title: title.isEmpty ? "想法" : String(title.prefix(60)),
+            authorName: authorName)
     }
 }
 
@@ -1073,7 +1127,27 @@ struct QuestionView: View {
                         Section {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(q.title).font(.title3.bold())
-                                if let detail = q.detail, !detail.isEmpty {
+                                if !q.topics.isEmpty {
+                                    ScrollView(.horizontal,
+                                               showsIndicators: false) {
+                                        HStack(spacing: 8) {
+                                            ForEach(q.topics, id: \.id) { topic in
+                                                Text(topic.name)
+                                                    .font(.caption)
+                                                    .padding(.horizontal, 10)
+                                                    .padding(.vertical, 5)
+                                                    .background(
+                                                        Theme.accent
+                                                            .opacity(0.12),
+                                                        in: Capsule())
+                                                    .foregroundStyle(
+                                                        Theme.accent)
+                                            }
+                                        }
+                                    }
+                                }
+                                if let detail = q.detail ?? q.excerpt,
+                                   !detail.isEmpty {
                                     RichTextView(html: detail) { url in
                                         LinkOpener(push: push).open(url)
                                     }

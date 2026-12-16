@@ -176,12 +176,36 @@ struct NotificationsView: View {
             case "member", "people":
                 return .member(key: target.id)
             case "comment":
-                // 评论通知带问题时进问题页，否则无处可去。
+                // 评论通知按携带的父内容 id 进对应详情
+                if let aid = target.answerID, !aid.isEmpty {
+                    return .answer(id: aid, title: target.questionTitle,
+                                   context: target.questionID.map {
+                                       AnswerContext(questionID: $0)
+                                   })
+                }
+                if let aid = target.articleID, !aid.isEmpty {
+                    return .article(id: aid)
+                }
+                if let pid = target.pinID, !pid.isEmpty {
+                    return .pin(id: pid, content: nil, author: nil)
+                }
+                if let vid = target.zvideoID, !vid.isEmpty {
+                    return .video(id: vid)
+                }
                 if let qid = target.questionID, !qid.isEmpty {
                     return .question(id: qid)
                 }
             default:
                 break
+            }
+        }
+        // 目标无路由时试 actor 链接（关注/系统通知等）
+        if let link = item.actor?.link, !link.isEmpty {
+            let absolute = link.hasPrefix("/")
+                ? "https://www.zhihu.com" + link : link
+            if let url = URL(string: absolute),
+               let route = ZhihuLink.route(for: url) {
+                return route
             }
         }
         // 关注通知：进对方主页。
@@ -219,7 +243,7 @@ private struct NotificationRow: View {
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
                 if let quote = item.quote {
-                    Text(quote)
+                    Text(APIClient.plainText(quote))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -239,8 +263,8 @@ private struct NotificationRow: View {
     }
 
     private var actionText: String {
-        let verb = item.verb
-        let body = item.body
+        let verb = APIClient.plainText(item.verb)
+        let body = APIClient.plainText(item.body)
         if verb.isEmpty || body.hasPrefix(verb) { return body }
         return "\(verb) \(body)"
     }

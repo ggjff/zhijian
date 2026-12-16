@@ -474,6 +474,8 @@ struct CollectionContent: Decodable, Sendable {
     var author: Author?
     var question: Question?
     var thumbnail: String?
+    var imageURL: String?
+    var name: String?
     var url: String?
     var voteupCount: Int = 0
     var likeCount: Int = 0
@@ -486,6 +488,8 @@ struct CollectionContent: Decodable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, type, title, excerpt, author, question, thumbnail, url, content
+        case name
+        case imageURL = "image_url"
         case excerptTitle = "excerpt_title"
         case voteupCount = "voteup_count"
         case likeCount = "like_count"
@@ -505,6 +509,8 @@ struct CollectionContent: Decodable, Sendable {
         author = try? c.decodeIfPresent(Author.self, forKey: .author)
         question = try? c.decodeIfPresent(Question.self, forKey: .question)
         thumbnail = c.string(.thumbnail)
+        imageURL = c.string(.imageURL)
+        name = c.string(.name)
         url = c.string(.url)
         voteupCount = c.flexInt(.voteupCount) ?? 0
         likeCount = c.flexInt(.likeCount) ?? 0
@@ -570,6 +576,10 @@ struct FeedCard: Identifiable, Sendable, Hashable {
     var createdTime: Int = 0
     /// pin 的正文 HTML（详情页直接渲染，不再请求）
     var pinContent: String?
+    /// pin 内含视频（卡片缩略图加播放标识）
+    var hasVideo: Bool = false
+    /// 未知类型（专栏/话题/课程等）降级卡片的打开链接
+    var linkURL: String?
 }
 
 /// feed 接口原始条目，只取归一化需要的字段。
@@ -635,6 +645,11 @@ struct RawFeedTarget: Decodable, Sendable {
     var createdTime: Int = 0
     var created: Int = 0
     var url: String?
+    // people/topic 目标字段
+    var name: String?
+    var avatarURL: String?
+    var urlToken: String?
+    var headline: String?
     // 热榜字段
     var titleArea: TextArea?
     var excerptArea: TextArea?
@@ -669,22 +684,132 @@ struct RawFeedTarget: Decodable, Sendable {
         var ownText: String?
         var thumbnail: String?
         var url: String?
+        /// 视频标识的各种可能位置（形状未实测，容错全收）：
+        /// id / video_id / zvideo_id 字段、content 为数字 id 或 URL 或字典、
+        /// url 含 /zvideo/{id}、video/zvideo 嵌套字典。
+        var explicitVideoID: String?
+        var nestedVideoID: String?
+        var nestedVideoURL: String?
+        var cover: String?
+        /// link/topic/vote 等段的标题/名称（形状容错）
+        var title: String?
+        var name: String?
+
+        private struct VideoRef: Decodable {
+            var id: String?
+            var url: String?
+            var thumbnail: String?
+            var cover: String?
+            enum CodingKeys: String, CodingKey {
+                case id, url, thumbnail, cover
+                case videoID = "video_id"
+                case zvideoID = "zvideo_id"
+                case coverURL = "cover_url"
+            }
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                id = c.flexID(.id) ?? c.flexID(.videoID)
+                    ?? c.flexID(.zvideoID)
+                url = c.string(.url)
+                thumbnail = c.string(.thumbnail)
+                cover = c.string(.cover) ?? c.string(.coverURL)
+            }
+        }
+
         enum CodingKeys: String, CodingKey {
-            case type, content, thumbnail, url
+            case type, content, thumbnail, url, id, video, zvideo, cover
+            case title, name
             case ownText = "own_text"
+            case videoID = "video_id"
+            case zvideoID = "zvideo_id"
+            case coverURL = "cover_url"
         }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             type = c.string(.type)
-            content = c.string(.content)
+            // content 可能是字符串、数字 id 或视频字典
+            content = c.string(.content) ?? c.flexID(.content)
             ownText = c.string(.ownText)
             thumbnail = c.string(.thumbnail)
             url = c.string(.url)
+            explicitVideoID = c.flexID(.videoID) ?? c.flexID(.zvideoID)
+            cover = c.string(.cover) ?? c.string(.coverURL)
+            title = c.string(.title)
+            name = c.string(.name)
+            let nested = (try? c.decodeIfPresent(VideoRef.self,
+                                                 forKey: .video)) ?? nil
+                ?? (try? c.decodeIfPresent(VideoRef.self,
+                                           forKey: .zvideo)) ?? nil
+                ?? (try? c.decodeIfPresent(VideoRef.self,
+                                           forKey: .content)) ?? nil
+            nestedVideoID = nested?.id
+            nestedVideoURL = nested?.url
+            if thumbnail == nil { thumbnail = nested?.thumbnail }
+            if cover == nil { cover = nested?.cover }
+            // type=video/zvideo 时 id 字段即视频 id
+            if explicitVideoID == nil, isVideoType {
+                explicitVideoID = c.flexID(.id)
+            }
+            if explicitVideoID?.isEmpty == true { explicitVideoID = nil }
+            if nestedVideoID?.isEmpty == true { nestedVideoID = nil }
+            if content?.isEmpty == true { content = nil }
         }
+
+        var isVideoType: Bool {
+            type == "video" || type == "zvideo"
+        }
+
+        /// 从 URL 里抠 /zvideo/{id} 或 /video/{id}
+        static func videoID(fromURL string: String?) -> String? {
+            guard let string,
+                  let comps = URLComponents(string: string) else {
+                return nil
+            }
+            let parts = comps.path.split(separator: "/").map(String.init)
+            for (i, part) in parts.enumerated()
+            where (part == "zvideo" || part == "video")
+                && i + 1 < parts.count {
+                let candidate = parts[i + 1]
+                if candidate.allSatisfy(\.isNumber) { return candidate }
+            }
+            return nil
+        }
+
+        var videoID: String? {
+            if let explicitVideoID, !explicitVideoID.isEmpty {
+                return explicitVideoID
+            }
+            if let nestedVideoID, !nestedVideoID.isEmpty {
+                return nestedVideoID
+            }
+            if let id = Self.videoID(fromURL: url)
+                ?? Self.videoID(fromURL: nestedVideoURL)
+                ?? Self.videoID(fromURL: content) {
+                return id
+            }
+            // content 是纯数字且本段是视频类型：当作视频 id
+            if isVideoType, let content, !content.isEmpty,
+               content.allSatisfy(\.isNumber) {
+                return content
+            }
+            return nil
+        }
+
+        var isVideo: Bool {
+            isVideoType || explicitVideoID != nil
+                || nestedVideoID != nil
+                || Self.videoID(fromURL: url) != nil
+                || Self.videoID(fromURL: nestedVideoURL) != nil
+        }
+
+        var videoCover: String? { thumbnail ?? cover }
     }
 
     enum CodingKeys: String, CodingKey {
         case id, type, title, excerpt, author, question, thumbnail, url, content
+        case name, headline
+        case avatarURL = "avatar_url"
+        case urlToken = "url_token"
         case excerptTitle = "excerpt_title"
         case excerptNew = "excerpt_new"
         case voteupCount = "voteup_count"
@@ -733,6 +858,10 @@ struct RawFeedTarget: Decodable, Sendable {
         createdTime = c.flexInt(.createdTime) ?? 0
         created = c.flexInt(.created) ?? 0
         url = c.string(.url)
+        name = c.string(.name)
+        avatarURL = c.string(.avatarURL)
+        urlToken = c.string(.urlToken)
+        headline = c.string(.headline)
         titleArea = try? c.decodeIfPresent(TextArea.self, forKey: .titleArea)
         excerptArea = try? c.decodeIfPresent(TextArea.self, forKey: .excerptArea)
         imageArea = try? c.decodeIfPresent(ImageArea.self, forKey: .imageArea)
@@ -782,6 +911,8 @@ struct Comment: Decodable, Sendable, Identifiable {
         case createdTime = "created_time"
         case addressText = "address_text"
         case commentTag = "comment_tag"
+        case imageURL = "image_url"
+        case stickerURL = "sticker_url"
     }
     private struct Tag: Decodable {
         var type: String?
@@ -792,6 +923,13 @@ struct Comment: Decodable, Sendable, Identifiable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = c.flexID(.id) ?? ""
         content = c.string(.content) ?? ""
+        // 评论图片可能只在字段里不在正文 HTML，补成 img 块不丢
+        for key in [CodingKeys.imageURL, .stickerURL] {
+            if let img = c.string(key), !img.isEmpty,
+               !content.contains(img) {
+                content += "<p><img src=\"\(img)\"></p>"
+            }
+        }
         author = Comment.decodeAuthor(c, .author)
         replyToAuthor = Comment.decodeAuthor(c, .replyToAuthor)
         likeCount = c.flexInt(.likeCount) ?? c.flexInt(.voteCount) ?? 0
@@ -950,12 +1088,17 @@ struct SearchObject: Decodable, Sendable {
     var answerCount: Int = 0
     var thumbnail: String?
     var content: String?
+    var url: String?
+    /// pin 搜索结果 content 可能是 segment 数组
+    var pinSegments: [RawFeedTarget.PinSegment]?
     var displayTitle: String {
         title ?? name ?? excerptTitle ?? question?.title ?? ""
     }
 
     enum CodingKeys: String, CodingKey {
         case id, type, name, title, excerpt, headline, author, question, content
+        case url, thumbnail
+        case imageURL = "image_url"
         case excerptTitle = "excerpt_title"
         case avatarURL = "avatar_url"
         case urlToken = "url_token"
@@ -979,6 +1122,12 @@ struct SearchObject: Decodable, Sendable {
         excerptTitle = c.string(.excerptTitle)
         headline = c.string(.headline)
         content = c.string(.content)
+        if content == nil {
+            pinSegments = try? c.decodeIfPresent(
+                [RawFeedTarget.PinSegment].self, forKey: .content)
+        }
+        url = c.string(.url)
+        thumbnail = c.string(.thumbnail) ?? c.string(.imageURL)
         avatarURL = c.string(.avatarURL)
         urlToken = c.string(.urlToken)
         author = try? c.decodeIfPresent(Author.self, forKey: .author)
@@ -987,8 +1136,14 @@ struct SearchObject: Decodable, Sendable {
         commentCount = c.flexInt(.commentCount) ?? 0
         followerCount = c.flexInt(.followerCount) ?? 0
         answerCount = c.flexInt(.answerCount) ?? 0
-        if let info = try? c.decodeIfPresent(ThumbnailInfo.self, forKey: .thumbnailInfo) {
+        if thumbnail == nil,
+           let info = try? c.decodeIfPresent(ThumbnailInfo.self, forKey: .thumbnailInfo) {
             thumbnail = info.thumbnails?.first?.url
+        }
+        if thumbnail == nil {
+            thumbnail = pinSegments?
+                .first(where: { $0.videoCover != nil })?.videoCover
+                ?? pinSegments?.first(where: { $0.thumbnail != nil })?.thumbnail
         }
     }
 }
@@ -1025,8 +1180,17 @@ struct NotificationTarget: Decodable, Sendable {
     var url: String?
     var questionID: String?
     var questionTitle: String?
+    var answerID: String?
+    var articleID: String?
+    var pinID: String?
+    var zvideoID: String?
     enum CodingKeys: String, CodingKey {
         case id, type, text, title, content, link, url, question
+        case answerID = "answer_id"
+        case articleID = "article_id"
+        case pinID = "pin_id"
+        case zvideoID = "zvideo_id"
+        case questionIDKey = "question_id"
     }
     private struct TargetQuestion: Decodable {
         var id: FlexID?
@@ -1046,6 +1210,11 @@ struct NotificationTarget: Decodable, Sendable {
             questionID = q.id?.value
             questionTitle = q.title
         }
+        if questionID == nil { questionID = c.flexID(.questionIDKey) }
+        answerID = c.flexID(.answerID)
+        articleID = c.flexID(.articleID)
+        pinID = c.flexID(.pinID)
+        zvideoID = c.flexID(.zvideoID)
     }
 }
 
