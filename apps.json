@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "75",
+      "buildVersion": "80",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.3/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.3",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.8/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.8",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1383291,
-      "version": "1.0.3",
-      "versionDate": "2026-12-16T05:10:52Z",
+      "size": 1384772,
+      "version": "1.0.8",
+      "versionDate": "2026-12-16T05:42:44Z",
       "versions": [
+        {
+          "version": "1.0.8",
+          "buildVersion": "80",
+          "date": "2026-12-16T05:42:44Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.8/Zhijian.ipa",
+          "size": 1384772,
+          "localizedDescription": "- 修复想法竖屏视频宽度撑出屏幕、左右裁切：视频块按屏幕宽度定尺寸\n- 回答页上下滑动时，下一/上一回答占屏过半自动整屏吸附（对齐顶部），吸附时轻震一下；「我的 → 设置」新增「回答切换震动」开关（默认开）"
+        },
         {
           "version": "1.0.3",
           "buildVersion": "75",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.43/Zhijian.ipa",
           "size": 1204859,
           "localizedDescription": "- 设置新增回答卡片视图开关\n- 「我的」banner 头像缩小并右移，不再贴边裁切\n- 页码指示缩小并移到 IP 属地右边\n- 修复搜索页搜索框下方空白占位"
-        },
-        {
-          "version": "0.1.42",
-          "buildVersion": "42",
-          "date": "2026-12-15T11:46:26Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.42/Zhijian.ipa",
-          "size": 1198351,
-          "localizedDescription": "- 「我的」banner 加高，图片上下裁切更少\n- 右划返回改为系统跟手动画（露出上一页）"
         }
       ]
     }
