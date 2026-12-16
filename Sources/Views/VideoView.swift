@@ -244,6 +244,7 @@ struct InlineVideoView: View {
     @State private var started = false
     /// 实测比例：封面图尺寸 / 播放器视频轨尺寸（流信息缺宽高时用）。
     @State private var measuredAspect: CGFloat?
+    @State private var showFullscreen = false
 
     private var allStreams: [VideoStream] {
         let list = resolved.isEmpty ? streams : resolved
@@ -294,6 +295,33 @@ struct InlineVideoView: View {
                                 .background(Color.black.opacity(0.45),
                                             in: Circle())
                         }
+                        // 全屏按钮放顶部中间：系统播放器左上
+                        // 投屏、右上静音、右下倍速，都不重合。
+                        if player != nil {
+                            VStack {
+                                HStack {
+                                    Spacer()
+                                    Button {
+                                        showFullscreen = true
+                                    } label: {
+                                        Image(systemName:
+                                                "arrow.up.left.and.arrow.down.right")
+                                            .font(.footnote
+                                                .weight(.semibold))
+                                            .foregroundStyle(.white)
+                                            .padding(8)
+                                            .background(
+                                                Color.black
+                                                    .opacity(0.45),
+                                                in: Circle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    Spacer()
+                                }
+                                Spacer()
+                            }
+                            .padding(8)
+                        }
                     }
                 }
                 .background(Color.black)
@@ -335,7 +363,28 @@ struct InlineVideoView: View {
         }
         .onDisappear { player?.pause() }
         .onScrollVisibilityChange(threshold: 0.1) { visible in
-            if !visible { player?.pause() }
+            if !visible, !showFullscreen { player?.pause() }
+        }
+        .fullScreenCover(isPresented: $showFullscreen) {
+            ZStack(alignment: .topTrailing) {
+                Color.black.ignoresSafeArea()
+                if let player {
+                    VideoPlayer(player: player)
+                        .ignoresSafeArea()
+                }
+                Button {
+                    showFullscreen = false
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(10)
+                        .background(Color.black.opacity(0.45),
+                                    in: Circle())
+                }
+                .buttonStyle(.plain)
+                .padding()
+            }
         }
     }
 
