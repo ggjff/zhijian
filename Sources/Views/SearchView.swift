@@ -63,19 +63,21 @@ struct SearchView: View {
                 }
             } else {
                 List {
-                    ForEach(items) { item in
-                        if item.object?.type == "zvideo"
-                            || item.object?.type == "video" {
-                            // 视频结果当前页内联播放，不跳转
-                            SearchRow(item: item, inlineVideo: true)
-                        } else {
-                            Button {
-                                open(item)
-                            } label: {
-                                SearchRow(item: item)
-                            }
-                            .buttonStyle(.plain)
-                        }
+                        ForEach(items) { item in
+                    Group {
+                                if item.object?.type == "zvideo"
+                                    || item.object?.type == "video" {
+                                    // 视频结果当前页内联播放，不跳转
+                                    SearchRow(item: item, inlineVideo: true)
+                                } else {
+                                    Button {
+                                        open(item)
+                                    } label: {
+                                        SearchRow(item: item)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                       }
                         .onAppear {
                             if item.id == items.last?.id {
                                 Task { await search(first: false) }
