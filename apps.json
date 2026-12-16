@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "71",
+      "buildVersion": "72",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.71/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v0.1.71",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.0/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.0",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1251362,
-      "version": "0.1.71",
-      "versionDate": "2026-12-15T22:24:19Z",
+      "size": 1274205,
+      "version": "1.0.0",
+      "versionDate": "2026-12-16T01:43:58Z",
       "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "72",
+          "date": "2026-12-16T01:43:58Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.0/Zhijian.ipa",
+          "size": 1274205,
+          "localizedDescription": "- 正式版 1.0 发布\n- 新增视频播放：信息流/搜索/收藏里的视频可直接播放；设置里可选择默认清晰度与是否自动播放，播放页也可临时切换清晰度\n- 适配液态玻璃（iOS 26+），使用新 SDK 编译，最低仍支持 iOS 18.4\n- 修复关注列表只显示两条：过滤只作用于推荐流，关注流不再过滤；信息流一页内容太少时自动续拉下一页"
+        },
         {
           "version": "0.1.71",
           "buildVersion": "71",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.39/Zhijian.ipa",
           "size": 1088244,
           "localizedDescription": "- 楼中楼默认展示3条，更多折叠\n- 修复展开楼中楼误触点赞\n- 右划返回改为跟手动画\n- 修复搜索页顶部空位\n- 去掉首页收藏入口（收藏夹在「我的」里）\n- 首页不显示标题文字，推荐/关注切换移到左上角与搜索同排，右上角新增收藏夹入口\n- 新增「我的收藏夹」：收藏夹列表与内容浏览，首页星标和「我的」页均可进入\n- 「我的」页退出登录移到最下边并加二次确认，避免误触\n- 「我的」页顶部加上官方 App 同款 banner 图，头像和名称叠在 banner 左下角，名称后加三角符号、点名称进个人页，顶部不再显示「我的」标题\n- 源图标更新为行书「知」（图标换新链接，刷新源即可看到新图标）\n- 源更新内容只显示当前版本，历史版本保留在源里\n- 修复已收藏回答底部收藏按钮无变化：收藏状态多位置解析，已收藏显示实心橙星和「已收藏」\n- 新增缓存上限设置（默认 500 MB，可选 100 MB/200 MB/1 GB/2 GB/不限制），超过上限启动时自动清理\n- 「我的」页版本、协议和声明收进「关于」，版本号改为显示 App 实际版本\n- 修复回答页长标题溢出顶部栏压到状态栏：改自绘顶部栏，标题多行向下展开\n- 回答页改上下滑动切换：正文滚到底继续上滑看下一个、滚到顶下拉看上一个；右边缘加可拖动位置的下滑按钮，点按看下一个回答，长回答不用滑到底；去掉左上角返回按钮，左边缘向右滑返回"
-        },
-        {
-          "version": "0.1.38",
-          "buildVersion": "38",
-          "date": "2026-12-15T10:26:20Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.38/Zhijian.ipa",
-          "size": 1085451,
-          "localizedDescription": "- 首页不显示标题文字，推荐/关注切换移到左上角与搜索同排，右上角新增收藏夹入口\n- 新增「我的收藏夹」：收藏夹列表与内容浏览，首页星标和「我的」页均可进入\n- 「我的」页退出登录移到最下边并加二次确认，避免误触\n- 「我的」页顶部加上官方 App 同款 banner 图，头像和名称叠在 banner 左下角，名称后加三角符号、点名称进个人页，顶部不再显示「我的」标题\n- 源图标更新为行书「知」（图标换新链接，刷新源即可看到新图标）\n- 源更新内容只显示当前版本，历史版本保留在源里\n- 修复已收藏回答底部收藏按钮无变化：收藏状态多位置解析，已收藏显示实心橙星和「已收藏」\n- 新增缓存上限设置（默认 500 MB，可选 100 MB/200 MB/1 GB/2 GB/不限制），超过上限启动时自动清理\n- 「我的」页版本、协议和声明收进「关于」，版本号改为显示 App 实际版本\n- 修复回答页长标题溢出顶部栏压到状态栏：改自绘顶部栏，标题多行向下展开\n- 回答页改上下滑动切换：正文滚到底继续上滑看下一个、滚到顶下拉看上一个；右边缘加可拖动位置的下滑按钮，点按看下一个回答，长回答不用滑到底；去掉左上角返回按钮，左边缘向右滑返回"
         }
       ]
     }
