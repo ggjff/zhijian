@@ -196,6 +196,12 @@ struct AnswerDetailView: View {
     @State private var pendingSequenceScroll = false
     /// 正在自动整屏吸附到的段落，避免吸附动画中重复触发。
     @State private var snappingTo: Int?
+    /// 手指是否正在拖动滚动：拖动中不吸附，松手后再判定，
+    /// 避免吸附动画和手势打架导致抖动/反复震动。
+    @State private var scrollInteracting = false
+    @State private var lastTops: [Int: CGFloat] = [:]
+    /// 开始拖动时的段落：松手时若已切段，吸附到新段顶部。
+    @State private var indexBeforeInteraction = 0
     /// 设置开关：回答切换吸附时震动（默认开）。
     @AppStorage("answerSwitchHaptic")
     private var answerSwitchHaptic = true
@@ -308,6 +314,33 @@ struct AnswerDetailView: View {
                 .onPreferenceChange(AnswerSectionTopKey.self) { tops in
                     updateCurrent(tops: tops, proxy: proxy,
                                   viewportHeight: geo.size.height)
+                }
+                .onScrollPhaseChange { oldPhase, newPhase in
+                    scrollInteracting = newPhase == .interacting
+                    if newPhase == .interacting,
+                       oldPhase != .interacting {
+                        indexBeforeInteraction = index
+                    }
+                    if oldPhase == .interacting,
+                       newPhase != .interacting {
+                        // 松手这一刻判定吸附：拖动中已切段则
+                        // 吸附到新段顶部，否则看相邻段是否过半。
+                        if index != indexBeforeInteraction,
+                           snappingTo == nil,
+                           let top = lastTops[index],
+                           (top > 1
+                            && top < geo.size.height / 2)
+                            || (index < indexBeforeInteraction
+                                && (lastTops[indexBeforeInteraction]
+                                    ?? 0) > geo.size.height / 2) {
+                            snap(to: index, anchor: .top,
+                                 proxy: proxy)
+                        } else {
+                            _ = maybeSnap(
+                                tops: lastTops, proxy: proxy,
+                                viewportHeight: geo.size.height)
+                        }
+                    }
                 }
                 // 屏幕右边缘下滑按钮：点按滚到下一个回答段落，
                 // 可上下拖到边缘任意位置，位置记住。
@@ -451,20 +484,11 @@ struct AnswerDetailView: View {
                                viewportHeight: CGFloat) {
         guard trackingEnabled, !tops.isEmpty,
               viewportHeight > 0 else { return }
-        if snappingTo == nil {
-            if index + 1 < ids.count,
-               let nextTop = tops[index + 1],
-               nextTop > 1, nextTop < viewportHeight / 2 {
-                snap(to: index + 1, anchor: .top, proxy: proxy)
-                return
-            }
-            if index > 0, let currentTop = tops[index],
-               currentTop > viewportHeight / 2,
-               currentTop < viewportHeight - 1 {
-                // 上一段顶部对齐视口顶部，从头整屏显示。
-                snap(to: index - 1, anchor: .top, proxy: proxy)
-                return
-            }
+        lastTops = tops
+        if !scrollInteracting,
+           maybeSnap(tops: tops, proxy: proxy,
+                     viewportHeight: viewportHeight) {
+            return
         }
         let passed = tops.filter { $0.value <= 160 }
         if let current = passed.keys.max(),
@@ -479,6 +503,28 @@ struct AnswerDetailView: View {
                   !titleCollapsed {
             titleCollapsed = true
         }
+    }
+
+    /// 相邻段占屏过半则吸附过去；返回是否触发了吸附。
+    private func maybeSnap(tops: [Int: CGFloat],
+                           proxy: ScrollViewProxy,
+                           viewportHeight: CGFloat) -> Bool {
+        guard trackingEnabled, snappingTo == nil,
+              viewportHeight > 0 else { return false }
+        if index + 1 < ids.count,
+           let nextTop = tops[index + 1],
+           nextTop > 1, nextTop < viewportHeight / 2 {
+            snap(to: index + 1, anchor: .top, proxy: proxy)
+            return true
+        }
+        if index > 0, let currentTop = tops[index],
+           currentTop > viewportHeight / 2,
+           currentTop < viewportHeight - 1 {
+            // 上一段顶部对齐视口顶部，从头整屏显示。
+            snap(to: index - 1, anchor: .top, proxy: proxy)
+            return true
+        }
+        return false
     }
 
     /// 整屏吸附到目标段：吸附开始这一刻轻震一下。
