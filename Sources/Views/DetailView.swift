@@ -1,6 +1,35 @@
 import SwiftUI
 import UIKit
 
+/// 给所在 SwiftUI ScrollView 的底层 UIScrollView 加滑动阻尼：
+/// decelerationRate 设为 .fast，甩动距离明显变短，
+/// 不会一甩滑过好几个回答、停在半截。
+struct ScrollDampingView: UIViewRepresentable {
+    var enabled = true
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        DispatchQueue.main.async { apply(from: view) }
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        DispatchQueue.main.async { apply(from: uiView) }
+    }
+
+    private func apply(from view: UIView) {
+        var current: UIView? = view
+        while let candidate = current {
+            if let scrollView = candidate as? UIScrollView {
+                scrollView.decelerationRate =
+                    enabled ? .fast : .normal
+                return
+            }
+            current = candidate.superview
+        }
+    }
+}
+
 /// 收藏成功后的浮窗：「已收藏到「X」· 选择收藏夹」，
 /// 点按打开收藏夹选择面板，不点 3 秒自动消失（计时在调用方）。
 struct CollectPopupView: View {
@@ -205,6 +234,12 @@ struct AnswerDetailView: View {
     /// 设置开关：回答切换吸附时震动（默认开）。
     @AppStorage("answerSwitchHaptic")
     private var answerSwitchHaptic = true
+    /// 回答切换方式：vertical=上下滑动吸附，horizontal=左右滑动切换。
+    @AppStorage("answerSwitchMode")
+    private var answerSwitchMode = "vertical"
+    private var verticalMode: Bool {
+        answerSwitchMode != "horizontal"
+    }
 
     init(answerID: String, questionTitle: String? = nil,
          context: AnswerContext? = nil) {
@@ -310,6 +345,8 @@ struct AnswerDetailView: View {
                         }
                     }
                 }
+                .background(ScrollDampingView(
+                    enabled: verticalMode))
                 .coordinateSpace(name: "answerScroll")
                 .onPreferenceChange(AnswerSectionTopKey.self) { tops in
                     updateCurrent(tops: tops, proxy: proxy,
@@ -321,7 +358,21 @@ struct AnswerDetailView: View {
                        oldPhase != .interacting {
                         indexBeforeInteraction = index
                     }
-                    if oldPhase == .interacting,
+                    if verticalMode, newPhase == .idle,
+                       snappingTo == nil {
+                        // 惯性滚动停稳后兜底：当前回答顶部还没
+                        // 对齐且已占屏过半，吸附到顶部整屏显示。
+                        if let top = lastTops[index],
+                           top > 1, top < geo.size.height / 2 {
+                            snap(to: index, anchor: .top,
+                                 proxy: proxy)
+                        } else {
+                            _ = maybeSnap(
+                                tops: lastTops, proxy: proxy,
+                                viewportHeight: geo.size.height)
+                        }
+                    }
+                    if verticalMode, oldPhase == .interacting,
                        newPhase != .interacting {
                         // 松手这一刻判定吸附：拖动中已切段则
                         // 吸附到新段顶部，否则看相邻段是否过半。
@@ -342,6 +393,33 @@ struct AnswerDetailView: View {
                         }
                     }
                 }
+                // 左右滑动切换回答：左滑下一个、右滑上一个。
+                // 起手在左边缘 28pt 内不处理，留给系统右滑返回；
+                // 要求横向位移占主导，避免和上下滚动冲突。
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 24)
+                        .onEnded { value in
+                            guard !verticalMode,
+                                  value.startLocation.x > 28
+                            else { return }
+                            let dx = value.translation.width
+                            let dy = value.translation.height
+                            guard abs(dx) > 80,
+                                  abs(dx) > abs(dy) * 2
+                            else { return }
+                            if dx < 0 {
+                                if answerSwitchHaptic {
+                                    UIImpactFeedbackGenerator(
+                                        style: .light)
+                                        .impactOccurred()
+                                }
+                                goNext(proxy: proxy)
+                            } else if index > 0 {
+                                snap(to: index - 1,
+                                     anchor: .top, proxy: proxy)
+                            }
+                        }
+                )
                 // 屏幕右边缘下滑按钮：点按滚到下一个回答段落，
                 // 可上下拖到边缘任意位置，位置记住。
                 if index < ids.count - 1 || !isEnd {
@@ -509,7 +587,7 @@ struct AnswerDetailView: View {
     private func maybeSnap(tops: [Int: CGFloat],
                            proxy: ScrollViewProxy,
                            viewportHeight: CGFloat) -> Bool {
-        guard trackingEnabled, snappingTo == nil,
+        guard verticalMode, trackingEnabled, snappingTo == nil,
               viewportHeight > 0 else { return false }
         if index + 1 < ids.count,
            let nextTop = tops[index + 1],

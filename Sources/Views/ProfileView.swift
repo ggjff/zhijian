@@ -312,6 +312,9 @@ struct MeView: View {
     /// 设置开关：回答切换吸附时震动（默认开）。
     @AppStorage("answerSwitchHaptic")
     private var answerSwitchHaptic = true
+    /// 回答切换方式：vertical=上下滑动吸附，horizontal=左右滑动切换。
+    @AppStorage("answerSwitchMode")
+    private var answerSwitchMode = "vertical"
     @State private var cacheSize: Int64?
     @State private var showClearCacheConfirm = false
     @State private var clearingCache = false
@@ -511,6 +514,10 @@ struct MeView: View {
                     .tint(Theme.accent)
                 Toggle("回答切换震动", isOn: $answerSwitchHaptic)
                     .tint(Theme.accent)
+                Picker("回答切换方式", selection: $answerSwitchMode) {
+                    Text("上下滑动吸附").tag("vertical")
+                    Text("左右滑动切换").tag("horizontal")
+                }
                 Picker("缓存上限", selection: $cacheLimitMB) {
                     Text("100 MB").tag(100)
                     Text("200 MB").tag(200)
@@ -848,6 +855,10 @@ struct AboutView: View {
                 LabeledContent("协议", value: "GPL-3.0")
             } footer: {
                 Text("知简是第三方开源客户端，与知乎官方无关。接口逻辑参考 huamurui/zhihu-minus-minus。")
+            }
+            Section("原则") {
+                Text("只看不发：不提供写回答、文章、想法与发评论等创作功能，专注阅读；赞同、收藏、关注等轻互动保留。")
+                Text("简洁优先：界面与功能做减法，不堆砌入口，不打扰阅读。")
             }
         }
         .navigationTitle("关于")
