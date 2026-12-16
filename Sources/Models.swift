@@ -326,6 +326,101 @@ struct Article: Decodable, Sendable, Identifiable {
     }
 }
 
+/// 视频（/api/v4/zvideos/{id}）：playlist 按清晰度给 mp4 直链。
+struct ZVideo: Decodable, Sendable, Identifiable {
+    var id: String = ""
+    var title: String = ""
+    var descriptionText: String = ""
+    var excerpt: String = ""
+    var author: Author?
+    var imageURL: String?
+    var playCount: Int = 0
+    var voteupCount: Int = 0
+    var commentCount: Int = 0
+    var publishedAt: Int = 0
+    var video: VideoInfo?
+
+    struct VideoInfo: Decodable, Sendable {
+        var width: Int = 0
+        var height: Int = 0
+        var duration: Double = 0
+        var thumbnail: String?
+        var playlist: [String: Quality] = [:]
+        enum CodingKeys: String, CodingKey {
+            case width, height, duration, thumbnail, playlist
+        }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            width = c.flexInt(.width) ?? 0
+            height = c.flexInt(.height) ?? 0
+            duration = (try? c.decodeIfPresent(Double.self, forKey: .duration)) ?? 0
+            thumbnail = c.string(.thumbnail)
+            playlist = (try? c.decodeIfPresent(
+                [String: Quality].self, forKey: .playlist)) ?? [:]
+        }
+    }
+    struct Quality: Decodable, Sendable {
+        var url: String?
+        var width: Int = 0
+        var height: Int = 0
+        enum CodingKeys: String, CodingKey {
+            case url, width, height
+            case playURL = "play_url"
+        }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            url = c.string(.url) ?? c.string(.playURL)
+            width = c.flexInt(.width) ?? 0
+            height = c.flexInt(.height) ?? 0
+        }
+    }
+    /// 可播清晰度，高到低：fhd/hd/sd/ld，其余按高度排后面。
+    var qualities: [(key: String, label: String, url: URL)] {
+        let order = ["fhd", "hd", "sd", "ld"]
+        let labels = ["fhd": "1080p", "hd": "720p", "sd": "480p", "ld": "流畅"]
+        guard let playlist = video?.playlist else { return [] }
+        var out: [(String, String, URL)] = []
+        for key in order {
+            if let q = playlist[key], let raw = q.url,
+               let url = URL(string: raw) {
+                out.append((key, labels[key] ?? key.uppercased(), url))
+            }
+        }
+        for (key, q) in playlist.sorted(by: { $0.value.height > $1.value.height })
+        where !order.contains(key) {
+            if let raw = q.url, let url = URL(string: raw) {
+                out.append((key, q.height > 0 ? "\(q.height)p" : key.uppercased(), url))
+            }
+        }
+        return out
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, excerpt, author, video
+        case descriptionText = "description"
+        case imageURL = "image_url"
+        case playCount = "play_count"
+        case voteupCount = "voteup_count"
+        case commentCount = "comment_count"
+        case publishedAt = "published_at"
+    }
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexID(.id) ?? ""
+        title = c.string(.title) ?? ""
+        descriptionText = c.string(.descriptionText) ?? ""
+        excerpt = c.string(.excerpt) ?? ""
+        author = try? c.decodeIfPresent(Author.self, forKey: .author)
+        imageURL = c.string(.imageURL)
+        playCount = c.flexInt(.playCount) ?? 0
+        voteupCount = c.flexInt(.voteupCount) ?? 0
+        commentCount = c.flexInt(.commentCount) ?? 0
+        publishedAt = c.flexInt(.publishedAt) ?? 0
+        video = try? c.decodeIfPresent(VideoInfo.self, forKey: .video)
+    }
+}
+
 /// 收藏夹（/people/{url_token}/collections）
 struct CollectionFolder: Decodable, Sendable, Identifiable, Hashable {
     var id: String = ""

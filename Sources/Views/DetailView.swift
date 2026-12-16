@@ -24,7 +24,7 @@ struct CollectPopupView: View {
             .foregroundStyle(.primary)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .background(.ultraThinMaterial, in: Capsule())
+            .glassCapsule()
             .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
             .contentShape(Capsule())
         }
@@ -682,7 +682,7 @@ struct AnswerDetailView: View {
             .accessibilityLabel("更多")
         }
         .tint(.primary)
-        .background(.ultraThinMaterial, in: Capsule())
+        .glassCapsule()
         .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
         .padding(.trailing, 16)
         .padding(.bottom, 24)

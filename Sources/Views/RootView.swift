@@ -43,7 +43,7 @@ struct RootView: View {
                     .font(.subheadline)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .glassCapsule()
                     .shadow(radius: 6)
                     .padding(.bottom, 64)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -108,6 +108,8 @@ struct RouteView: View {
             ProfileView(memberKey: key)
         case .pin(let id, let content, let author):
             PinDetailView(pinID: id, content: content, author: author)
+        case .video(let id):
+            VideoDetailView(videoID: id)
         case .comments(let resource, let id, let count):
             CommentsView(resource: APIClient.CommentResource(rawValue: resource) ?? .answers,
                          resourceID: id, totalCount: count)

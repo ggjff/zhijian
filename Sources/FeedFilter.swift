@@ -3,8 +3,9 @@ import Foundation
 /// 「过滤与推荐」本地过滤管线，规则与信号移植自
 /// huamurui/zhihu-minus-minus 的 utils/feedFilter.ts +
 /// utils/contentFilterSignals.ts + utils/recommendFeed.ts（GPL-3.0）。
-/// 推广/营销规则作用于推荐与关注流；质量过滤只作用于推荐流；
-/// 热榜不过滤（与参考项目一致）。
+/// 推广/营销与质量过滤只作用于推荐流；关注流是用户自己关注的
+/// 动态、热榜是榜单，都不过滤（关注流套过滤会把更早的动态
+/// 大批滤掉，只剩两条）。
 enum FeedFilterKeys {
     static let blockPaid = "filterBlockPaid"
     static let blockAdPlatform = "filterBlockAdPlatform"
@@ -105,11 +106,11 @@ enum FeedFilter {
     static func shouldFilter(_ s: FeedFilterSignals,
                              tab: APIClient.FeedTab,
                              rules: FeedFilterRules) -> Bool {
-        // 热榜不过滤
-        if tab == .hot { return false }
+        // 只过滤推荐流：关注流/热榜不过滤
+        if tab != .recommend { return false }
         // 豁免最先（参考项目默认开）：推荐流里关注作者 / 关注者赞过的内容
-        // 永不过滤。关注流本身全是关注动态，不套豁免，否则开关失效。
-        if tab == .recommend, s.isFollowingAuthor || s.upvotedByFollowee {
+        // 永不过滤。
+        if s.isFollowingAuthor || s.upvotedByFollowee {
             return false
         }
 

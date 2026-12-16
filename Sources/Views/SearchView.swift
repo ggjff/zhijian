@@ -257,6 +257,8 @@ struct SearchView: View {
             push(.member(key: obj.urlToken ?? obj.id))
         case "pin":
             push(.pin(id: obj.id, content: obj.content, author: obj.author))
+        case "zvideo", "video":
+            push(.video(id: obj.id))
         default:
             break
         }
@@ -338,6 +340,7 @@ struct SearchRow: View {
         case "question": return "问题"
         case "people", "member": return "用户"
         case "pin": return "想法"
+        case "zvideo", "video": return "视频"
         case "topic": return "话题"
         default: return ""
         }

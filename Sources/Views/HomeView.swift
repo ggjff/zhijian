@@ -174,6 +174,18 @@ struct HomeView: View {
             s.cards = dedupe(page.cards)
             s.nextURL = page.nextURL
             s.isEnd = page.isEnd
+            // 一页被过滤/去重后只剩几条时自动续拉，避免列表
+            // 短到滑不动、更早的内容出不来
+            var extraPages = 0
+            while s.cards.count < 12, !s.isEnd,
+                  let next = s.nextURL, extraPages < 4 {
+                extraPages += 1
+                let more = try await session.api.feed(
+                    tab: t, nextURL: next, rankOffset: s.cards.count)
+                s.cards = dedupe(s.cards + more.cards)
+                s.nextURL = more.nextURL
+                s.isEnd = more.isEnd
+            }
             s.loaded = true
             if t != .following {
                 FeedSnapshotStore.save(tab: t.rawValue,
@@ -198,11 +210,23 @@ struct HomeView: View {
         s.loading = true
         feeds[t] = s
         do {
-            let page = try await session.api.feed(
+            let before = s.cards.count
+            var page = try await session.api.feed(
                 tab: t, nextURL: next, rankOffset: s.cards.count)
             s.cards = dedupe(s.cards + page.cards)
             s.nextURL = page.nextURL
             s.isEnd = page.isEnd
+            // 本页新增太少（被过滤/重复）就再续拉几页
+            var extraPages = 0
+            while s.cards.count - before < 8, !s.isEnd,
+                  let next = s.nextURL, extraPages < 4 {
+                extraPages += 1
+                page = try await session.api.feed(
+                    tab: t, nextURL: next, rankOffset: s.cards.count)
+                s.cards = dedupe(s.cards + page.cards)
+                s.nextURL = page.nextURL
+                s.isEnd = page.isEnd
+            }
         } catch {
             s.isEnd = true
         }
@@ -257,6 +281,14 @@ struct FeedCardRow: View {
                         }
                         .frame(width: 96, height: 72)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay {
+                            if card.kind == .video {
+                                Image(systemName: "play.circle.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(.white.opacity(0.92))
+                                    .shadow(radius: 4)
+                            }
+                        }
                     }
                 }
                 footer
@@ -353,6 +385,8 @@ struct FeedCardRow: View {
             push(.question(id: card.questionID ?? rawID))
         case .pin:
             push(.pin(id: rawID, content: card.pinContent, author: card.author))
+        case .video:
+            push(.video(id: rawID))
         default:
             break
         }

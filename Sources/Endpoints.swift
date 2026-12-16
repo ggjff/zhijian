@@ -122,7 +122,7 @@ extension APIClient {
         case .following:
             if await isLoggedIn {
                 let url = ZhihuURL.make(ZhihuURL.web, "/api/v3/moments",
-                                        [("limit", "10")])
+                                        [("limit", "20")])
                 return try feedPage(from: try await getData(url),
                                     rankOffset: 0, tab: .following)
             }
@@ -457,10 +457,19 @@ extension APIClient {
         }
     }
 
+    func zvideo(id: String) async throws -> ZVideo {
+        do {
+            return try await get(ZhihuURL.v4("/zvideos/\(id)"))
+        } catch let e as APIError where e.isRiskControl {
+            return try await get(ZhihuURL.v4("/zvideos/\(id)"),
+                                 auth: .guest)
+        }
+    }
+
     // MARK: 评论
 
     enum CommentResource: String, Sendable {
-        case answers, articles, questions, pins
+        case answers, articles, questions, pins, zvideos
     }
 
     struct CommentPage: Sendable {

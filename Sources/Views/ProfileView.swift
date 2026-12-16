@@ -422,6 +422,11 @@ struct MeView: View {
                 } label: {
                     Text("过滤与推荐")
                 }
+                NavigationLink {
+                    VideoSettingsView()
+                } label: {
+                    Text("视频")
+                }
                 if session.isLoggedIn {
                     Picker("默认收藏夹",
                            selection: $defaultCollectionID) {
@@ -651,7 +656,7 @@ struct MeView: View {
 }
 
 /// 过滤与推荐：屏蔽推广营销内容 + 低质量内容过滤，默认全开。
-/// 推广规则作用于推荐/关注流，质量过滤只作用于推荐流，热榜不过滤。
+/// 过滤只作用于推荐流，关注流与热榜不过滤。
 struct FilterSettingsView: View {
     @AppStorage(FeedFilterKeys.blockPaid) private var blockPaid = true
     @AppStorage(FeedFilterKeys.blockAdPlatform)
@@ -704,7 +709,7 @@ struct FilterSettingsView: View {
             } header: {
                 Text("过滤低质量内容")
             } footer: {
-                Text("按赞同数等阈值过滤低质量内容，仅作用于推荐流；推广屏蔽作用于推荐与关注流，热榜不过滤。修改后下拉刷新信息流生效。")
+                Text("推广屏蔽与质量过滤仅作用于推荐流，关注流与热榜不过滤。修改后下拉刷新信息流生效。")
             }
             Section {
                 filterToggle("长按不感兴趣", icon: "eye.slash",
@@ -797,5 +802,33 @@ struct AboutView: View {
         }
         .navigationTitle("关于")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// 视频设置：默认清晰度 + 是否自动播放。
+struct VideoSettingsView: View {
+    @AppStorage(VideoSettingsKeys.quality)
+    private var quality = "hd"
+    @AppStorage(VideoSettingsKeys.autoplay)
+    private var autoplay = false
+
+    var body: some View {
+        List {
+            Section {
+                Picker("默认清晰度", selection: $quality) {
+                    Text("1080p").tag("fhd")
+                    Text("720p").tag("hd")
+                    Text("480p").tag("sd")
+                    Text("流畅").tag("ld")
+                }
+                Toggle("自动播放", isOn: $autoplay)
+                    .tint(Theme.accent)
+            } footer: {
+                Text("打开视频页时按默认清晰度播放；该清晰度不存在时自动用最接近的。播放页里临时切换清晰度会同步更新这里。关闭自动播放后需点按播放。")
+            }
+        }
+        .navigationTitle("视频")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(.hidden, for: .tabBar)
     }
 }

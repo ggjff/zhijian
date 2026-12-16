@@ -48,6 +48,7 @@ enum ZhihuLink {
             case "p": return .article(id: parts[1])
             case "people": return .member(key: parts[1])
             case "pin": return .pin(id: parts[1], content: nil, author: nil)
+            case "zvideo", "video": return .video(id: parts[1])
             default: break
             }
         }
@@ -68,6 +69,18 @@ struct AnswerContext: Hashable {
     var isEnd: Bool = false
 }
 
+extension View {
+    /// 液态玻璃胶囊（iOS 26+，新 SDK 编译）；低版本回退毛玻璃。
+    @ViewBuilder
+    func glassCapsule() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            self.background(.ultraThinMaterial, in: Capsule())
+        }
+    }
+}
+
 enum Route: Hashable {
     case search
     case history
@@ -80,6 +93,7 @@ enum Route: Hashable {
     case question(id: String)
     case member(key: String)
     case pin(id: String, content: String?, author: Author?)
+    case video(id: String)
     case comments(resource: String, id: String, count: Int)
 }
 

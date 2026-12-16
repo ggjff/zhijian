@@ -171,6 +171,8 @@ struct NotificationsView: View {
                 return .question(id: target.id)
             case "pin":
                 return .pin(id: target.id, content: nil, author: nil)
+            case "zvideo", "video":
+                return .video(id: target.id)
             case "member", "people":
                 return .member(key: target.id)
             case "comment":
