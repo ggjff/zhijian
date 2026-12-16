@@ -1,6 +1,36 @@
 import SwiftUI
 import UIKit
 
+/// 从 background 挂的探针视图找同层 SwiftUI ScrollView 的底层
+/// UIScrollView：探针与滚动视图是兄弟节点，不在祖先链上，
+/// 要逐级祖先向下搜子树，取面积最大的滚动视图（正文主滚动）。
+func findMainScrollView(from view: UIView) -> UIScrollView? {
+    func search(_ root: UIView) -> UIScrollView? {
+        var best: UIScrollView?
+        var stack = [root]
+        while let candidate = stack.popLast() {
+            if let scrollView = candidate as? UIScrollView,
+               scrollView.frame.height > 200 {
+                if best == nil
+                    || scrollView.frame.height
+                        > (best?.frame.height ?? 0) {
+                    best = scrollView
+                }
+            }
+            stack.append(contentsOf: candidate.subviews)
+        }
+        return best
+    }
+    var current: UIView? = view.superview
+    while let ancestor = current {
+        if let found = search(ancestor) {
+            return found
+        }
+        current = ancestor.superview
+    }
+    return nil
+}
+
 /// 左右滑动切换：给底层 UIScrollView 加一个可与滚动同时识别的
 /// 横向拖动手势。SwiftUI DragGesture 在 ScrollView 上会被滚动
 /// 手势吞掉不触发，所以走 UIKit 手势。左边缘 28pt 起手不处理，
@@ -37,25 +67,19 @@ struct HorizontalSwipeView: UIViewRepresentable {
         private var startX: CGFloat = 0
 
         func attach(from view: UIView) {
-            var current: UIView? = view
-            while let candidate = current {
-                if let scrollView = candidate as? UIScrollView {
-                    let exists = scrollView.gestureRecognizers?
-                        .contains {
-                            $0.name == "zhijianHorizontalSwipe"
-                        } ?? false
-                    if !exists {
-                        let pan = UIPanGestureRecognizer(
-                            target: self,
-                            action: #selector(handle(_:)))
-                        pan.name = "zhijianHorizontalSwipe"
-                        pan.delegate = self
-                        pan.cancelsTouchesInView = false
-                        scrollView.addGestureRecognizer(pan)
-                    }
-                    return
-                }
-                current = candidate.superview
+            guard let scrollView = findMainScrollView(from: view)
+            else { return }
+            let exists = scrollView.gestureRecognizers?
+                .contains { $0.name == "zhijianHorizontalSwipe" }
+                ?? false
+            if !exists {
+                let pan = UIPanGestureRecognizer(
+                    target: self,
+                    action: #selector(handle(_:)))
+                pan.name = "zhijianHorizontalSwipe"
+                pan.delegate = self
+                pan.cancelsTouchesInView = false
+                scrollView.addGestureRecognizer(pan)
             }
         }
 
@@ -98,15 +122,8 @@ struct ScrollDampingView: UIViewRepresentable {
     }
 
     private func apply(from view: UIView) {
-        var current: UIView? = view
-        while let candidate = current {
-            if let scrollView = candidate as? UIScrollView {
-                scrollView.decelerationRate =
-                    enabled ? .fast : .normal
-                return
-            }
-            current = candidate.superview
-        }
+        findMainScrollView(from: view)?.decelerationRate =
+            enabled ? .fast : .normal
     }
 }
 
@@ -320,6 +337,13 @@ struct AnswerDetailView: View {
     private var verticalMode: Bool {
         answerSwitchMode != "horizontal"
     }
+    private var visibleSections: [(Int, String)] {
+        if verticalMode {
+            return Array(ids.enumerated())
+        }
+        guard ids.indices.contains(index) else { return [] }
+        return [(index, ids[index])]
+    }
 
     init(answerID: String, questionTitle: String? = nil,
          context: AnswerContext? = nil) {
@@ -368,8 +392,11 @@ struct AnswerDetailView: View {
             ZStack {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(ids.enumerated()),
-                                id: \.element) { i, id in
+                        // 上下模式：全部回答纵向连续排布；
+                        // 左右模式：只渲染当前回答，上下滑动
+                        // 只滚当前回答内部，左右滑动才切换。
+                        ForEach(visibleSections,
+                                id: \.1) { i, id in
                             // 每段至少占满一屏：「上拉查看」钉在
                             // 段落最底部，下一段完全在折叠线以下，
                             // 不露出作者/正文。长回答自然更高。
@@ -413,7 +440,7 @@ struct AnswerDetailView: View {
                                         .minY])
                             })
                         }
-                        if isEnd, ids.count > 1 {
+                        if verticalMode, isEnd, ids.count > 1 {
                             Text("已经是最后一个回答")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -486,10 +513,22 @@ struct AnswerDetailView: View {
                         }
                         goNext(proxy: proxy)
                     } else if index > 0 {
-                        snap(to: index - 1, anchor: .top,
-                             proxy: proxy)
+                        if answerSwitchHaptic {
+                            UIImpactFeedbackGenerator(style: .light)
+                                .impactOccurred()
+                        }
+                        titleCollapsed = false
+                        index -= 1
                     }
                 })
+                .onChange(of: index) { _, newIndex in
+                    // 左右模式切换回答后回到新回答顶部。
+                    if !verticalMode,
+                       ids.indices.contains(newIndex) {
+                        proxy.scrollTo(ids[newIndex],
+                                       anchor: .top)
+                    }
+                }
                 // 屏幕右边缘下滑按钮：点按滚到下一个回答段落，
                 // 可上下拖到边缘任意位置，位置记住。
                 // 左右滑动模式不显示下一个回答按钮。
@@ -733,6 +772,22 @@ struct AnswerDetailView: View {
 
     /// 滚到下一个回答段落；已到已加载末尾且还有更多时先加载再滚。
     private func goNext(proxy: ScrollViewProxy) {
+        if !verticalMode {
+            // 左右模式：直接切到下一个回答并回到顶部。
+            if index < ids.count - 1 {
+                titleCollapsed = false
+                index += 1
+            } else if !isEnd {
+                Task {
+                    await loadMore()
+                    if index < ids.count - 1 {
+                        titleCollapsed = false
+                        index += 1
+                    }
+                }
+            }
+            return
+        }
         if index < ids.count - 1 {
             titleCollapsed = false
             withAnimation(.easeInOut(duration: 0.35)) {
@@ -744,7 +799,8 @@ struct AnswerDetailView: View {
                 if index < ids.count - 1 {
                     titleCollapsed = false
                     withAnimation(.easeInOut(duration: 0.35)) {
-                        proxy.scrollTo(ids[index + 1], anchor: .top)
+                        proxy.scrollTo(ids[index + 1],
+                                       anchor: .top)
                     }
                 }
             }
