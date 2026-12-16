@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "89",
+      "buildVersion": "92",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.17/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.17",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.20/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.20",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1404889,
-      "version": "1.0.17",
-      "versionDate": "2026-12-16T06:54:27Z",
+      "size": 1408274,
+      "version": "1.0.20",
+      "versionDate": "2026-12-16T07:29:08Z",
       "versions": [
+        {
+          "version": "1.0.20",
+          "buildVersion": "92",
+          "date": "2026-12-16T07:29:08Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.20/Zhijian.ipa",
+          "size": 1408274,
+          "localizedDescription": "- 视频全屏按钮恢复，改放顶部中间，不与系统播放器左上投屏、右上静音、右下倍速重合\n- 修复已收藏内容收藏按钮显示空心：向收藏夹接口核实收藏状态"
+        },
         {
           "version": "1.0.17",
           "buildVersion": "89",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.71/Zhijian.ipa",
           "size": 1251362,
           "localizedDescription": "- 新增过滤与推荐设置（盐选/广告/学堂/引流/机构号等开关，含长按不感兴趣开关）\n- 回答页改为连续滚动，下一个回答直接接上\n- 首页信息流可选卡片/虚线列表（外观设置）\n- 图标底色改浅米白\n- 我的页头像内缩"
-        },
-        {
-          "version": "0.1.47",
-          "buildVersion": "47",
-          "date": "2026-12-15T13:49:06Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.47/Zhijian.ipa",
-          "size": 1307338,
-          "localizedDescription": "- 信息流长按可不感兴趣\n- 表情贴纸渲染（[doge] 等）"
         }
       ]
     }
