@@ -1,5 +1,6 @@
 import AVKit
 import SwiftUI
+import UIKit
 
 enum VideoSettingsKeys {
     static let quality = "videoQuality"
@@ -112,7 +113,7 @@ struct VideoDetailView: View {
                     AsyncImage(url: url) { phase in
                         switch phase {
                         case .success(let image):
-                            image.resizable().scaledToFill()
+                            image.resizable().scaledToFit()
                         default:
                             Color.secondary.opacity(0.15)
                         }
@@ -241,6 +242,9 @@ struct InlineVideoView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var started = false
+    /// 实测比例：封面图尺寸 / 播放器视频轨尺寸（流信息缺宽高时用）。
+    @State private var measuredAspect: CGFloat?
+    @State private var showFullscreen = false
 
     private var allStreams: [VideoStream] {
         let list = resolved.isEmpty ? streams : resolved
@@ -254,12 +258,19 @@ struct InlineVideoView: View {
             }
     }
     private var displayCover: String? { resolvedCover ?? cover }
+    /// 视频框比例：宽按容器（屏幕）宽度，高按视频真实比例。
+    /// 优先流宽高，其次实测封面/视频轨比例，最后 16:9。
     private var aspect: CGFloat {
-        if let s = allStreams.first, s.width > 0, s.height > 0 {
-            return min(max(CGFloat(s.width) / CGFloat(s.height),
-                           0.5), 2.4)
+        let raw: CGFloat
+        if let measuredAspect {
+            raw = measuredAspect
+        } else if let s = allStreams.first,
+                  s.width > 0, s.height > 0 {
+            raw = CGFloat(s.width) / CGFloat(s.height)
+        } else {
+            raw = 16.0 / 9.0
         }
-        return 16.0 / 9.0
+        return min(max(raw, 0.4), 2.4)
     }
 
     var body: some View {
@@ -283,6 +294,30 @@ struct InlineVideoView: View {
                                 .padding(14)
                                 .background(Color.black.opacity(0.45),
                                             in: Circle())
+                        }
+                        if player != nil {
+                            VStack {
+                                Spacer()
+                                HStack {
+                                    Spacer()
+                                    Button {
+                                        showFullscreen = true
+                                    } label: {
+                                        Image(systemName:
+                                                "arrow.up.left.and.arrow.down.right")
+                                            .font(.footnote
+                                                .weight(.semibold))
+                                            .foregroundStyle(.white)
+                                            .padding(8)
+                                            .background(
+                                                Color.black
+                                                    .opacity(0.45),
+                                                in: Circle())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(8)
                         }
                     }
                 }
@@ -319,9 +354,34 @@ struct InlineVideoView: View {
                 Task { await start(play: true) }
             }
         }
+        .task(id: displayCover) { await measureCoverAspect() }
+        .onChange(of: player) { _, newPlayer in
+            Task { await measurePlayerAspect(newPlayer) }
+        }
         .onDisappear { player?.pause() }
         .onScrollVisibilityChange(threshold: 0.1) { visible in
-            if !visible { player?.pause() }
+            if !visible, !showFullscreen { player?.pause() }
+        }
+        .fullScreenCover(isPresented: $showFullscreen) {
+            ZStack(alignment: .topTrailing) {
+                Color.black.ignoresSafeArea()
+                if let player {
+                    VideoPlayer(player: player)
+                        .ignoresSafeArea()
+                }
+                Button {
+                    showFullscreen = false
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(10)
+                        .background(Color.black.opacity(0.45),
+                                    in: Circle())
+                }
+                .buttonStyle(.plain)
+                .padding()
+            }
         }
     }
 
@@ -335,7 +395,7 @@ struct InlineVideoView: View {
                     AsyncImage(url: u) { phase in
                         switch phase {
                         case .success(let image):
-                            image.resizable().scaledToFill()
+                            image.resizable().scaledToFit()
                         default:
                             Color.secondary.opacity(0.15)
                         }
@@ -356,6 +416,35 @@ struct InlineVideoView: View {
         }
         .buttonStyle(.plain)
         .disabled(loading)
+    }
+
+    /// 流信息没有宽高时，用封面图真实比例定视频框。
+    private func measureCoverAspect() async {
+        guard measuredAspect == nil,
+              allStreams.first?.width ?? 0 == 0,
+              let displayCover,
+              let url = URL(string: displayCover),
+              let (data, _) = try? await URLSession.shared
+                  .data(from: url),
+              let image = UIImage(data: data),
+              image.size.height > 0 else { return }
+        measuredAspect = image.size.width / image.size.height
+    }
+
+    /// 播放后以视频轨真实尺寸为准修正视频框比例。
+    private func measurePlayerAspect(_ player: AVPlayer?) async {
+        guard let item = player?.currentItem else { return }
+        let tracks = try? await item.asset
+            .loadTracks(withMediaType: .video)
+        guard let track = tracks?.first,
+              let size = try? await track.load(.naturalSize),
+              let transform = try? await track
+                  .load(.preferredTransform) else { return }
+        let rect = CGRect(origin: .zero, size: size)
+            .applying(transform)
+        if rect.height != 0 {
+            measuredAspect = abs(rect.width / rect.height)
+        }
     }
 
     private var qualityBinding: Binding<String> {
