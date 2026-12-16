@@ -343,11 +343,23 @@ extension APIClient {
         var html = ""
         for s in segments {
             if s.isVideo {
-                // 封面 + 播放链接，点击走站内路由进 VideoView
-                // （ZhihuLink 认 /zvideo/{id}）
-                let href = s.videoID.map {
-                    "https://www.zhihu.com/zvideo/\($0)"
-                } ?? s.url ?? s.nestedVideoURL
+                // 想法视频自带 playlist 直链：标记成直链播放，
+                // 点击直接播，不进 zvideo 详情接口（segment id
+                // 不是 zvideo id，路由过去会「资源不存在」）。
+                // 只有真 zvideo id 才走 /zvideo/{id} 详情。
+                let label0 = s.ownText.flatMap {
+                    $0.isEmpty ? nil : $0
+                } ?? s.title
+                let href: String?
+                if !s.streams.isEmpty {
+                    href = ZhihuLink.directVideoURL(
+                        streams: s.streams, cover: s.videoCover,
+                        title: label0)?.absoluteString
+                } else if let vid = s.videoID {
+                    href = "https://www.zhihu.com/zvideo/\(vid)"
+                } else {
+                    href = s.url ?? s.nestedVideoURL
+                }
                 if let href {
                     if let cover = s.videoCover {
                         html += "<p><a href=\"\(href)\">"

@@ -247,10 +247,18 @@ struct FeedCardRow: View {
     private var isCard: Bool { style == "card" }
     @Environment(\.pushRoute) private var push
 
+    private var rawID: String {
+        card.id.split(separator: "-", maxSplits: 1)
+            .last.map(String.init) ?? card.id
+    }
+
     var body: some View {
-        Button {
-            open()
-        } label: {
+        if card.kind == .video {
+            videoCard
+        } else {
+            Button {
+                open()
+            } label: {
             VStack(alignment: .leading, spacing: 8) {
                 if let action = card.actionText, !action.isEmpty {
                     Text(action)
@@ -308,8 +316,47 @@ struct FeedCardRow: View {
                 }
             }
             .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
+    }
+
+    /// 视频卡：当前页内联播放，不跳转；标题/作者保留原位，
+    /// 点评论数才进评论页。
+    private var videoCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let action = card.actionText, !action.isEmpty {
+                Text(action)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            titleView
+            if !card.excerpt.isEmpty {
+                Text(card.excerpt)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+            }
+            InlineVideoView(videoID: rawID, cover: card.thumbnail,
+                            title: nil)
+            footer
+        }
+        .padding(.horizontal, isCard ? 14 : 16)
+        .padding(.vertical, 14)
+        .background {
+            if isCard {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Theme.cardBackground)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if !isCard {
+                DashedDivider()
+                    .padding(.horizontal, 16)
+            }
+        }
     }
 
     @ViewBuilder
@@ -356,7 +403,20 @@ struct FeedCardRow: View {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
-            if card.commentCount > 0 {
+            if card.kind == .video {
+                Button {
+                    push(.comments(resource: "zvideos", id: rawID,
+                                   count: card.commentCount))
+                } label: {
+                    CountLabel(
+                        text: card.commentCount > 0
+                            ? Format.count(card.commentCount) : "评论",
+                        systemImage: "text.bubble")
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .buttonStyle(.borderless)
+            } else if card.commentCount > 0 {
                 CountLabel(text: Format.count(card.commentCount), systemImage: "text.bubble")
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
@@ -373,8 +433,6 @@ struct FeedCardRow: View {
     }
 
     private func open() {
-        let rawID = card.id.split(separator: "-", maxSplits: 1)
-            .last.map(String.init) ?? card.id
         switch card.kind {
         case .answer:
             push(.answer(id: rawID, title: card.title.isEmpty ? nil : card.title,
@@ -386,7 +444,7 @@ struct FeedCardRow: View {
         case .pin:
             push(.pin(id: rawID, content: card.pinContent, author: card.author))
         case .video:
-            push(.video(id: rawID))
+            break // 视频卡内联播放，不跳转
         case .people:
             if let key = card.author?.profileKey {
                 push(.member(key: key))

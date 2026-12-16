@@ -64,12 +64,18 @@ struct SearchView: View {
             } else {
                 List {
                     ForEach(items) { item in
-                        Button {
-                            open(item)
-                        } label: {
-                            SearchRow(item: item)
+                        if item.object?.type == "zvideo"
+                            || item.object?.type == "video" {
+                            // 视频结果当前页内联播放，不跳转
+                            SearchRow(item: item, inlineVideo: true)
+                        } else {
+                            Button {
+                                open(item)
+                            } label: {
+                                SearchRow(item: item)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                         .onAppear {
                             if item.id == items.last?.id {
                                 Task { await search(first: false) }
@@ -264,7 +270,7 @@ struct SearchView: View {
                         ?? obj.pinSegments.map(APIClient.pinHTML),
                       author: obj.author))
         case "zvideo", "video":
-            push(.video(id: obj.id))
+            break // 视频结果内联播放，不跳转
         case "topic":
             if let u = URL(string: obj.url
                 ?? "https://www.zhihu.com/topic/\(obj.id)") {
@@ -285,9 +291,12 @@ struct SearchView: View {
 
 struct SearchRow: View {
     let item: SearchItem
+    var inlineVideo: Bool = false
+    @Environment(\.pushRoute) private var push
 
     var body: some View {
         let obj = item.object
+        VStack(alignment: .leading, spacing: 8) {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(APIClient.plainText(
@@ -339,7 +348,7 @@ struct SearchRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if obj?.type == "people" || obj?.type == "member" {
                 AvatarView(url: obj?.avatarURL, size: 44)
-            } else if let thumb = obj?.thumbnail, let u = URL(string: thumb) {
+            } else if !inlineVideo, let thumb = obj?.thumbnail, let u = URL(string: thumb) {
                 AsyncImage(url: u) { phase in
                     switch phase {
                     case .success(let image):
@@ -360,6 +369,22 @@ struct SearchRow: View {
                     }
                 }
             }
+        }
+        if inlineVideo, let obj {
+            InlineVideoView(videoID: obj.id, cover: obj.thumbnail,
+                            title: nil)
+            Button {
+                push(.comments(resource: "zvideos", id: obj.id,
+                               count: obj.commentCount))
+            } label: {
+                Label(obj.commentCount > 0
+                      ? "\(Format.count(obj.commentCount)) 评论" : "评论",
+                      systemImage: "text.bubble")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+        }
         }
         .padding(.vertical, 6)
         .contentShape(Rectangle())

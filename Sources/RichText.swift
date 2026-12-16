@@ -11,7 +11,10 @@ enum RichBlock: Identifiable, Sendable {
     case image(url: String, caption: String?)
     case divider
     case linkCard(title: String, url: String)
-    case video(id: String, cover: String?, title: String?)
+    /// 内嵌视频：streams 为直链（想法 playlist/<video src>），
+    /// id 为真 zvideo id（播放时拉详情取直链）；一律原地内联播放。
+    case video(id: String?, streams: [VideoStream],
+               cover: String?, title: String?)
 
     var id: String {
         switch self {
@@ -23,7 +26,8 @@ enum RichBlock: Identifiable, Sendable {
         case .image(let u, _): return "img-\(u)"
         case .divider: return "divider"
         case .linkCard(_, let u): return "card-\(u)"
-        case .video(let id, _, _): return "video-\(id)"
+        case .video(let id, let streams, _, _):
+            return "video-\(id ?? streams.first?.url ?? "")"
         }
     }
 }
@@ -172,17 +176,22 @@ enum RichTextParser {
     }
 
 
-    /// 封面锚点与标题锚点常是同视频的两个 <a>，相邻同 id 合并为一块。
+    /// 封面锚点与标题锚点常是同视频的两个 <a>，相邻同视频合并为一块。
     private static func mergeAdjacentVideos(
         _ blocks: [RichBlock]) -> [RichBlock] {
         var out: [RichBlock] = []
         for b in blocks {
-            if case .video(let id, let cover, let title) = b,
+            if case .video(let id, let streams, let cover, let title) = b,
                let last = out.last,
-               case .video(let lastID, let lastCover, let lastTitle) = last,
-               lastID == id {
+               case .video(let lastID, let lastStreams,
+                           let lastCover, let lastTitle) = last,
+               (id != nil && id == lastID)
+                   || (!streams.isEmpty
+                       && streams.first?.url == lastStreams.first?.url) {
                 out[out.count - 1] = .video(
-                    id: id, cover: lastCover ?? cover,
+                    id: lastID ?? id,
+                    streams: lastStreams.isEmpty ? streams : lastStreams,
+                    cover: lastCover ?? cover,
                     title: lastTitle ?? title)
             } else {
                 out.append(b)
@@ -241,23 +250,30 @@ enum RichTextParser {
             let text = tableText(inner)
             if !text.isEmpty { blocks.append(.code(text)) }
         case "video", "audio":
-            // <video src/poster> 或内层 <source src>：降级播放链接
-            let src = attrs["src"] ?? sourceSrc(inner)
+            // <video src/poster>、内层多个 <source src>：
+            // 直链原地内联播放；src 是 /zvideo/{id} 才拉详情取直链。
+            let sources = allSourceSrcs(inner)
+            let src = attrs["src"] ?? sources.first
             let poster = attrs["poster"]
             if let id = videoID(fromURL: src ?? "")
-                ?? attrs["data-zvideo-id"] ?? attrs["data-video-id"] {
-                blocks.append(.video(id: id, cover: poster, title: nil))
-            } else if let src, !src.isEmpty {
-                if let poster {
-                    blocks.append(.image(url: normalizeImageURL(poster),
-                                         caption: nil))
-                }
-                blocks.append(.linkCard(
-                    title: tag == "video" ? "▶ 播放视频" : "▶ 播放音频",
-                    url: normalizeImageURL(src)))
+                ?? attrs["data-zvideo-id"] {
+                blocks.append(.video(id: id, streams: [],
+                                     cover: poster, title: nil))
             } else {
-                appendInlineBlocks(inner, fontScale: fontScale,
-                                   baseStyle: baseStyle, into: &blocks)
+                var streams = sources.map { VideoStream(url: $0) }
+                if let src, !src.isEmpty,
+                   !streams.contains(where: { $0.url == src }) {
+                    streams.insert(VideoStream(url: src), at: 0)
+                }
+                if !streams.isEmpty {
+                    blocks.append(.video(
+                        id: nil, streams: streams,
+                        cover: poster.map(normalizeImageURL),
+                        title: tag == "audio" ? "播放音频" : nil))
+                } else {
+                    appendInlineBlocks(inner, fontScale: fontScale,
+                                       baseStyle: baseStyle, into: &blocks)
+                }
             }
         case "details", "section", "article", "main", "header",
              "footer", "nav", "aside", "summary":
@@ -317,10 +333,17 @@ enum RichTextParser {
         return rows.joined(separator: "\n")
     }
 
-    private static func sourceSrc(_ html: String) -> String? {
-        guard let r = findTag(html, name: "source") else { return nil }
-        return parseTag(String(html[r].dropFirst().dropLast()))
-            .attrs["src"]
+    private static func allSourceSrcs(_ html: String) -> [String] {
+        var out: [String] = []
+        var rest = html
+        while let r = findTag(rest, name: "source") {
+            if let src = parseTag(String(rest[r].dropFirst().dropLast()))
+                .attrs["src"], !src.isEmpty {
+                out.append(normalizeImageURL(src))
+            }
+            rest = String(rest[r.upperBound...])
+        }
+        return out
     }
 
     /// 一段 HTML 里混着文本和图片/链接卡时，按图切开。
@@ -341,7 +364,9 @@ enum RichTextParser {
                anchor == nil || video.range.lowerBound <= anchor!.range.lowerBound {
                 let before = String(rest[..<video.range.lowerBound])
                 appendParagraph(before, fontScale: fontScale, baseStyle: baseStyle, into: &blocks)
-                blocks.append(.video(id: video.id, cover: video.cover,
+                blocks.append(.video(id: video.id,
+                                     streams: video.streams,
+                                     cover: video.cover,
                                      title: video.title))
                 rest = String(rest[video.range.upperBound...])
                 continue
@@ -442,13 +467,16 @@ enum RichTextParser {
     }
 
 
-    /// 找第一个指向视频的 <a>：href 含 /zvideo/{id} 或 /video/{id}
-    /// （可包裹封面 img），或 class 含 video-box / data-draft-type=video
-    /// 且带 data-draft-id。封面取内层 img，标题取 data-draft-title 或链接文字。
+    /// 找第一个指向视频的 <a>，内嵌视频一律原地内联播放：
+    /// - href 为 zhijian://direct-video 标记（想法 playlist 直链）
+    /// - href 本身是 mp4/m3u8 直链，或带 data-playlist JSON
+    /// - href 含 /zvideo/{id}（真 zvideo，播放时拉详情取直链）
+    /// - class 含 video-box / data-draft-type=zvideo 且带 data-draft-id
+    /// 封面取内层 img，标题取 data-draft-title 或链接文字。
     private static func findVideoAnchor(
         _ html: String
-    ) -> (range: Range<String.Index>, id: String, cover: String?,
-          title: String?)? {
+    ) -> (range: Range<String.Index>, id: String?,
+          streams: [VideoStream], cover: String?, title: String?)? {
         var searchFrom = html.startIndex
         while let lt = html[searchFrom...].firstIndex(of: "<") {
             guard let gt = html[lt...].firstIndex(of: ">") else { return nil }
@@ -471,20 +499,37 @@ enum RichTextParser {
             let classes = (parsed.attrs["class"] ?? "").lowercased()
             let draftType = (parsed.attrs["data-draft-type"] ?? "")
                 .lowercased()
-            var id = videoID(fromURL: href)
-            if id == nil,
-               classes.contains("video")
-                   || draftType == "video" || draftType == "zvideo" {
-                id = parsed.attrs["data-draft-id"]
-                    ?? parsed.attrs["data-video-id"]
-                    ?? parsed.attrs["data-zvideo-id"]
+            var id: String?
+            var streams: [VideoStream] = []
+            var payloadCover: String?
+            var payloadTitle: String?
+            if let u = URL(string: href),
+               let payload = ZhihuLink.directVideoPayload(from: u) {
+                streams = payload.streams
+                payloadCover = payload.cover
+                payloadTitle = payload.title
+            } else if let playlist = parsed.attrs["data-playlist"]
+                        .map(decodeEntities),
+                      let parsedStreams = parsePlaylistJSON(playlist),
+                      !parsedStreams.isEmpty {
+                streams = parsedStreams
+            } else if isDirectStreamURL(href) {
+                streams = [VideoStream(url: normalizeImageURL(href))]
+            } else {
+                id = videoID(fromURL: href)
+                if id == nil,
+                   classes.contains("video")
+                       || draftType == "zvideo" {
+                    id = parsed.attrs["data-draft-id"]
+                        ?? parsed.attrs["data-zvideo-id"]
+                }
             }
-            guard let id, !id.isEmpty else {
+            guard id != nil || !streams.isEmpty else {
                 searchFrom = range.upperBound
                 continue
             }
             let innerHTML = String(html[afterOpen..<closeStart])
-            let cover = firstImage(in: innerHTML)?.url
+            let cover = firstImage(in: innerHTML)?.url ?? payloadCover
             var title = parsed.attrs["data-draft-title"]
                 .map(decodeEntities)?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -495,19 +540,60 @@ enum RichTextParser {
                     ? String(text.dropFirst())
                         .trimmingCharacters(in: .whitespaces)
                     : text
-                title = cleaned.isEmpty ? nil : cleaned
+                title = cleaned.isEmpty ? payloadTitle : cleaned
             }
-            return (range, id, cover, title)
+            return (range, id, streams, cover, title)
         }
         return nil
     }
 
-    /// 从 URL 抠 /zvideo/{id} 或 /video/{id}（相对路径也认）。
+    static func isDirectStreamURL(_ string: String) -> Bool {
+        let path = URL(string: string)?.path.lowercased() ?? ""
+        return path.hasSuffix(".mp4") || path.hasSuffix(".m3u8")
+            || path.hasSuffix(".mov")
+    }
+
+    /// data-playlist 属性里的 JSON 数组（url/play_url/width/height/
+    /// format/quality），容错解析成直链列表。
+    private static func parsePlaylistJSON(
+        _ json: String) -> [VideoStream]? {
+        guard let data = json.data(using: .utf8),
+              let raw = try? JSONSerialization.jsonObject(with: data)
+        else { return nil }
+        let items: [Any]
+        if let arr = raw as? [Any] {
+            items = arr
+        } else if let dict = raw as? [String: Any] {
+            items = Array(dict.values)
+        } else {
+            return nil
+        }
+        var out: [VideoStream] = []
+        for item in items {
+            if let str = item as? String, !str.isEmpty {
+                out.append(VideoStream(url: str))
+            } else if let dict = item as? [String: Any],
+                      let url = (dict["url"] as? String)
+                          ?? (dict["play_url"] as? String)
+                          ?? (dict["src"] as? String),
+                      !url.isEmpty {
+                out.append(VideoStream(
+                    url: url,
+                    width: (dict["width"] as? NSNumber)?.intValue ?? 0,
+                    height: (dict["height"] as? NSNumber)?.intValue ?? 0,
+                    quality: (dict["format"] as? String)
+                        ?? (dict["quality"] as? String)))
+            }
+        }
+        return out
+    }
+
+    /// 从 URL 抠 /zvideo/{id}（相对路径也认；/video/ 不是内容页）。
     private static func videoID(fromURL url: String) -> String? {
         let path = URL(string: url)?.path ?? url
         let parts = path.split(separator: "/").map(String.init)
         for (i, part) in parts.enumerated()
-        where (part == "zvideo" || part == "video") && i + 1 < parts.count {
+        where part == "zvideo" && i + 1 < parts.count {
             let id = parts[i + 1]
             if id.allSatisfy({ $0.isNumber }) { return id }
         }
@@ -950,42 +1036,10 @@ struct RichTextView: View {
             }
         case .divider:
             Divider().padding(.vertical, 4)
-        case .video(let id, let cover, let title):
-            Button {
-                if let u = URL(string: "https://www.zhihu.com/zvideo/\(id)") {
-                    onOpenURL(u)
-                }
-            } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let cover {
-                        ZStack {
-                            CachedImage(url: cover, animated: false)
-                                .frame(maxWidth: .infinity)
-                            Image(systemName: "play.circle.fill")
-                                .font(.system(size: 52))
-                                .foregroundStyle(.white.opacity(0.92))
-                                .shadow(radius: 6)
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                    }
-                    HStack(spacing: 8) {
-                        Image(systemName: "play.circle.fill")
-                            .foregroundStyle(Theme.accent)
-                        Text(title ?? "播放视频")
-                            .font(ReadingFont.font(.subheadline,
-                                                   scale: fontScale))
-                            .multilineTextAlignment(.leading)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    .padding(cover == nil ? 12 : 0)
-                    .background(cover == nil
-                        ? Color.secondary.opacity(0.1) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 10))
-                }
-            }
-            .buttonStyle(.plain)
+        case .video(let id, let streams, let cover, let title):
+            // 内嵌视频原地内联播放，不跳转
+            InlineVideoView(videoID: id, streams: streams,
+                            cover: cover, title: title)
         case .linkCard(let title, let url):
             Button {
                 if let u = URL(string: url) { onOpenURL(u) }

@@ -110,6 +110,9 @@ struct RouteView: View {
             PinDetailView(pinID: id, content: content, author: author)
         case .video(let id):
             VideoDetailView(videoID: id)
+        case .directVideo(let streams, let cover, let title):
+            DirectVideoView(streams: streams, cover: cover,
+                            title: title)
         case .comments(let resource, let id, let count):
             CommentsView(resource: APIClient.CommentResource(rawValue: resource) ?? .answers,
                          resourceID: id, totalCount: count)

@@ -44,7 +44,53 @@ enum ZhihuLink {
         return real
     }
 
+    /// 直链视频在富文本 HTML 里的标记链接：
+    /// zhijian://direct-video?data=<base64url(JSON)>，
+    /// payload 含 streams/cover/title，点开直接播直链。
+    struct DirectVideoPayload: Codable {
+        var streams: [VideoStream]
+        var cover: String?
+        var title: String?
+    }
+
+    static func directVideoURL(streams: [VideoStream],
+                               cover: String?,
+                               title: String?) -> URL? {
+        let payload = DirectVideoPayload(streams: streams,
+                                         cover: cover, title: title)
+        guard let data = try? JSONEncoder().encode(payload) else {
+            return nil
+        }
+        let b64 = data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        return URL(string: "zhijian://direct-video?data=\(b64)")
+    }
+
+    static func directVideoPayload(
+        from url: URL) -> DirectVideoPayload? {
+        guard url.scheme == "zhijian", url.host == "direct-video",
+              let comps = URLComponents(url: url,
+                                        resolvingAgainstBaseURL: false),
+              var b64 = comps.queryItems?
+                .first(where: { $0.name == "data" })?.value
+        else { return nil }
+        b64 = b64.replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        while b64.count % 4 != 0 { b64 += "=" }
+        guard let data = Data(base64Encoded: b64) else { return nil }
+        return try? JSONDecoder().decode(DirectVideoPayload.self,
+                                         from: data)
+    }
+
     static func route(for url: URL) -> Route? {
+        if let payload = directVideoPayload(from: url),
+           !payload.streams.isEmpty {
+            return .directVideo(streams: payload.streams,
+                                cover: payload.cover,
+                                title: payload.title)
+        }
         let url = unwrapped(url)
         guard let host = url.host, host.contains("zhihu.com") else { return nil }
         let parts = url.path.split(separator: "/").map(String.init)
@@ -106,6 +152,9 @@ enum Route: Hashable {
     case member(key: String)
     case pin(id: String, content: String?, author: Author?)
     case video(id: String)
+    /// 直链视频（想法 playlist / 正文 <video src>），不走 zvideo 接口
+    case directVideo(streams: [VideoStream], cover: String?,
+                     title: String?)
     case comments(resource: String, id: String, count: Int)
 }
 

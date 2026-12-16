@@ -194,9 +194,269 @@ struct VideoDetailView: View {
                 }
             }
         } catch {
-            self.error = (error as? APIError)?.errorDescription
-                ?? error.localizedDescription
+            self.error = VideoErrorText.friendly(error)
         }
         loading = false
+    }
+}
+
+
+/// 视频加载失败的友好提示（不把「资源不存在」原始错误甩给用户）。
+enum VideoErrorText {
+    static func friendly(_ error: Error) -> String {
+        let raw = (error as? APIError)?.errorDescription
+            ?? error.localizedDescription
+        if raw.contains("不存在") || raw.contains("404")
+            || raw.lowercased().contains("not found") {
+            return "这个视频暂时无法打开，可能已被删除或需要登录后查看。"
+        }
+        if raw.contains("登录") || raw.contains("401")
+            || raw.contains("403") {
+            return "这个视频需要登录后查看，或当前账号无权访问。"
+        }
+        return "视频加载失败，检查网络后重试。"
+    }
+}
+
+/// 内联视频块：当前页原地播放，不跳转。
+/// streams 有直链直接播（想法 playlist/<video src>）；
+/// 只有 zvideo id 时点封面先拉详情拿直链再播。
+/// 自动播放设置默认关：关时点封面才播，开时可见自动播、离屏暂停。
+struct InlineVideoView: View {
+    var videoID: String?
+    var streams: [VideoStream] = []
+    var cover: String?
+    var title: String?
+
+    @Environment(SessionStore.self) private var session
+    @AppStorage(VideoSettingsKeys.quality)
+    private var preferredQuality = "hd"
+    @AppStorage(VideoSettingsKeys.autoplay)
+    private var autoplay = false
+
+    @State private var resolved: [VideoStream] = []
+    @State private var resolvedCover: String?
+    @State private var player: AVPlayer?
+    @State private var qualityKey: String?
+    @State private var loading = false
+    @State private var error: String?
+    @State private var started = false
+
+    private var allStreams: [VideoStream] {
+        let list = resolved.isEmpty ? streams : resolved
+        // 同 URL/同清晰度档去重（保留最高）、高清在前
+        var seenURL = Set<String>()
+        var seenKey = Set<String>()
+        return list.sorted { $0.height > $1.height }
+            .filter {
+                seenURL.insert($0.url).inserted
+                    && seenKey.insert($0.qualityKey).inserted
+            }
+    }
+    private var displayCover: String? { resolvedCover ?? cover }
+    private var aspect: CGFloat {
+        if let s = allStreams.first, s.width > 0, s.height > 0 {
+            return min(max(CGFloat(s.width) / CGFloat(s.height),
+                           0.5), 2.4)
+        }
+        return 16.0 / 9.0
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ZStack {
+                if let player {
+                    VideoPlayer(player: player)
+                } else {
+                    coverView
+                }
+                if loading {
+                    ProgressView()
+                        .controlSize(.large)
+                        .tint(.white)
+                        .padding(14)
+                        .background(Color.black.opacity(0.45),
+                                    in: Circle())
+                }
+            }
+            .aspectRatio(aspect, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .background(Color.black)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            if let error {
+                HStack(spacing: 10) {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button("重试") {
+                        Task { await start(play: true) }
+                    }
+                    .font(.caption.bold())
+                    .buttonStyle(.borderless)
+                }
+            }
+            if started, allStreams.count > 1 {
+                Picker("清晰度", selection: qualityBinding) {
+                    ForEach(allStreams, id: \.url) { stream in
+                        Text(stream.label).tag(stream.qualityKey)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+            if let title, !title.isEmpty, title != "播放视频" {
+                Text(title)
+                    .font(.subheadline)
+                    .multilineTextAlignment(.leading)
+            }
+        }
+        .onAppear {
+            if autoplay, !started {
+                Task { await start(play: true) }
+            }
+        }
+        .onDisappear { player?.pause() }
+        .onScrollVisibilityChange(threshold: 0.1) { visible in
+            if !visible { player?.pause() }
+        }
+    }
+
+    @ViewBuilder
+    private var coverView: some View {
+        Button {
+            Task { await start(play: true) }
+        } label: {
+            ZStack {
+                if let displayCover, let u = URL(string: displayCover) {
+                    AsyncImage(url: u) { phase in
+                        switch phase {
+                        case .success(let image):
+                            image.resizable().scaledToFill()
+                        default:
+                            Color.secondary.opacity(0.15)
+                        }
+                    }
+                } else {
+                    Color.secondary.opacity(0.15)
+                }
+                if !loading {
+                    Image(systemName: "play.circle.fill")
+                        .font(.system(size: 52))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .shadow(radius: 6)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(loading)
+    }
+
+    private var qualityBinding: Binding<String> {
+        Binding(
+            get: { qualityKey ?? allStreams.first?.qualityKey ?? "" },
+            set: { key in
+                qualityKey = key
+                preferredQuality = key
+                if let stream = allStreams.first(
+                    where: { $0.qualityKey == key }) {
+                    switchStream(to: stream)
+                }
+            })
+    }
+
+    private func preferredStream() -> VideoStream? {
+        let order = ["fhd", "hd", "sd", "ld"]
+        let start = order.firstIndex(of: preferredQuality) ?? 1
+        let candidates = Array(order[start...])
+            + Array(order[..<start].reversed())
+        return candidates.lazy
+            .compactMap { key in
+                allStreams.first { $0.qualityKey == key }
+            }
+            .first ?? allStreams.first
+    }
+
+    private func start(play: Bool) async {
+        if player != nil {
+            if play { player?.play() }
+            return
+        }
+        guard !loading else { return }
+        error = nil
+        if allStreams.isEmpty {
+            guard let videoID else {
+                error = "这个视频暂时无法播放。"
+                return
+            }
+            loading = true
+            do {
+                let loaded = try await session.api.zvideo(id: videoID)
+                resolved = loaded.qualities.map {
+                    VideoStream(url: $0.url.absoluteString,
+                                quality: $0.key)
+                }
+                // 带上宽高算比例
+                if let info = loaded.video {
+                    resolved = resolved.map { stream in
+                        var s = stream
+                        if let q = info.playlist[stream.quality ?? ""] {
+                            s.width = q.width
+                            s.height = q.height
+                        }
+                        return s
+                    }
+                    if resolvedCover == nil {
+                        resolvedCover = info.thumbnail ?? loaded.imageURL
+                    }
+                }
+                if resolved.isEmpty {
+                    error = "这个视频暂时没有可播放的源。"
+                }
+            } catch {
+                self.error = VideoErrorText.friendly(error)
+            }
+            loading = false
+        }
+        guard error == nil, let stream = preferredStream(),
+              let url = URL(string: stream.url) else { return }
+        qualityKey = stream.qualityKey
+        let newPlayer = AVPlayer(url: url)
+        player = newPlayer
+        started = true
+        if play { newPlayer.play() }
+    }
+
+    private func switchStream(to stream: VideoStream) {
+        guard let url = URL(string: stream.url) else { return }
+        let position = player?.currentTime() ?? .zero
+        let wasPlaying = (player?.rate ?? 0) > 0
+        let newPlayer = AVPlayer(url: url)
+        player = newPlayer
+        if position.seconds > 1 { newPlayer.seek(to: position) }
+        if wasPlaying { newPlayer.play() }
+    }
+}
+
+/// 直链视频页：仅给历史/站内链接等无卡片上下文入口兜底，
+/// 列表与正文入口一律内联播放，不再 push 到这里。
+struct DirectVideoView: View {
+    let streams: [VideoStream]
+    var cover: String?
+    var title: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                InlineVideoView(streams: streams, cover: cover,
+                                title: nil)
+                if let title, !title.isEmpty {
+                    Text(title).font(.title3.bold())
+                }
+            }
+            .padding(16)
+        }
+        .navigationTitle("视频")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(.hidden, for: .tabBar)
     }
 }

@@ -59,12 +59,29 @@ struct NotificationsView: View {
         } else {
             List {
                 ForEach(items) { item in
-                    Button {
-                        open(item)
-                    } label: {
-                        NotificationRow(item: item)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            open(item)
+                        } label: {
+                            NotificationRow(item: item)
+                        }
+                        .buttonStyle(.plain)
+                        if let vid = Self.videoID(for: item) {
+                            // 视频通知当前页内联播放，不跳转
+                            InlineVideoView(videoID: vid, cover: nil,
+                                            title: nil)
+                            Button {
+                                push(.comments(resource: "zvideos",
+                                               id: vid, count: 0))
+                            } label: {
+                                Label("评论",
+                                      systemImage: "text.bubble")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.borderless)
+                        }
                     }
-                    .buttonStyle(.plain)
                     .onAppear {
                         if item.id == items.last?.id {
                             Task {
@@ -139,11 +156,36 @@ struct NotificationsView: View {
     }
 
     private func open(_ item: NotificationItem) {
+        // 视频通知已在行内内联播放，点行不跳转
+        if Self.videoID(for: item) != nil { return }
         if let route = Self.route(for: item) {
             push(route)
         } else {
             session.showToast("暂不支持打开这类通知")
         }
+    }
+
+    /// 通知指向的 zvideo id（有则行内内联播放）。
+    static func videoID(for item: NotificationItem) -> String? {
+        let target = item.effectiveTarget
+        if let target {
+            if (target.type == "zvideo" || target.type == "video"),
+               !target.id.isEmpty {
+                return target.id
+            }
+            if let vid = target.zvideoID, !vid.isEmpty { return vid }
+            for link in [target.link, target.url] {
+                guard let link, !link.isEmpty else { continue }
+                let absolute = link.hasPrefix("/")
+                    ? "https://www.zhihu.com" + link : link
+                if let url = URL(string: absolute),
+                   let route = ZhihuLink.route(for: url),
+                   case .video(let id) = route {
+                    return id
+                }
+            }
+        }
+        return nil
     }
 
     /// 通知目标 -> 路由：先解析 link/url，再按 target.type/id 兜底。

@@ -326,6 +326,43 @@ struct Article: Decodable, Sendable, Identifiable {
     }
 }
 
+/// 可直接播放的视频直链（想法 playlist、正文 <video src> 等），
+/// 不是 zvideo 内容页，不走 /api/v4/zvideos 接口。
+struct VideoStream: Codable, Hashable, Sendable {
+    var url: String
+    var width: Int = 0
+    var height: Int = 0
+    /// 清晰度标识：fhd/hd/sd/ld 或接口给的 format/quality 原文
+    var quality: String?
+
+    var label: String {
+        switch quality?.lowercased() {
+        case "fhd": return "1080p"
+        case "hd": return "720p"
+        case "sd": return "480p"
+        case "ld": return "流畅"
+        default:
+            if height > 0 { return "\(height)p" }
+            if let quality, !quality.isEmpty {
+                return quality.uppercased()
+            }
+            return "原画"
+        }
+    }
+    /// 与设置默认清晰度（fhd/hd/sd/ld）对齐的档位 key
+    var qualityKey: String {
+        if let q = quality?.lowercased(),
+           ["fhd", "hd", "sd", "ld"].contains(q) { return q }
+        switch height {
+        case 900...: return "fhd"
+        case 600...: return "hd"
+        case 400...: return "sd"
+        case 1...: return "ld"
+        default: return "hd"
+        }
+    }
+}
+
 /// 视频（/api/v4/zvideos/{id}）：playlist 按清晰度给 mp4 直链。
 struct ZVideo: Decodable, Sendable, Identifiable {
     var id: String = ""
@@ -684,51 +721,91 @@ struct RawFeedTarget: Decodable, Sendable {
         var ownText: String?
         var thumbnail: String?
         var url: String?
-        /// 视频标识的各种可能位置（形状未实测，容错全收）：
-        /// id / video_id / zvideo_id 字段、content 为数字 id 或 URL 或字典、
-        /// url 含 /zvideo/{id}、video/zvideo 嵌套字典。
+        /// 真 zvideo id：只认 video_id/zvideo_id 字段、video/zvideo
+        /// 嵌套字典的 id、或 url 里的 /zvideo/{id}。
+        /// segment 自身 id 是段落 id，不是视频内容页 id，
+        /// 当 zvideo 路由会「资源不存在」，绝不能用。
         var explicitVideoID: String?
-        var nestedVideoID: String?
         var nestedVideoURL: String?
         var cover: String?
+        /// 想法视频自带的播放直链（playlist 数组），直接播不走 zvideo 接口
+        var streams: [VideoStream] = []
         /// link/topic/vote 等段的标题/名称（形状容错）
         var title: String?
         var name: String?
+
+        /// playlist 元素：url/play_url 直链 + 宽高 + format/quality
+        private struct PlaylistItem: Decodable {
+            var stream: VideoStream?
+            enum CodingKeys: String, CodingKey {
+                case url, width, height, format, quality, definition
+                case playURL = "play_url"
+                case playUrl = "playUrl"
+                case src
+            }
+            init(from decoder: Decoder) throws {
+                // 元素也可能直接是直链字符串
+                if let single = try? decoder.singleValueContainer(),
+                   let raw = try? single.decode(String.self) {
+                    stream = raw.isEmpty ? nil : VideoStream(url: raw)
+                    return
+                }
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                let raw = c.string(.url) ?? c.string(.playURL)
+                    ?? c.string(.playUrl) ?? c.string(.src)
+                guard let raw, !raw.isEmpty else { stream = nil; return }
+                stream = VideoStream(
+                    url: raw,
+                    width: c.flexInt(.width) ?? 0,
+                    height: c.flexInt(.height) ?? 0,
+                    quality: c.string(.format) ?? c.string(.quality)
+                        ?? c.string(.definition))
+            }
+        }
 
         private struct VideoRef: Decodable {
             var id: String?
             var url: String?
             var thumbnail: String?
             var cover: String?
+            var streams: [VideoStream] = []
             enum CodingKeys: String, CodingKey {
-                case id, url, thumbnail, cover
+                case id, url, thumbnail, cover, playlist
                 case videoID = "video_id"
                 case zvideoID = "zvideo_id"
                 case coverURL = "cover_url"
+                case playList = "play_list"
             }
             init(from decoder: Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
-                id = c.flexID(.id) ?? c.flexID(.videoID)
-                    ?? c.flexID(.zvideoID)
+                id = c.flexID(.videoID) ?? c.flexID(.zvideoID)
+                    ?? c.flexID(.id)
                 url = c.string(.url)
                 thumbnail = c.string(.thumbnail)
                 cover = c.string(.cover) ?? c.string(.coverURL)
+                let items = (try? c.decodeIfPresent(
+                    [PlaylistItem].self, forKey: .playlist)) ?? nil
+                    ?? (try? c.decodeIfPresent(
+                        [PlaylistItem].self, forKey: .playList)) ?? nil
+                streams = (items ?? []).compactMap(\.stream)
             }
         }
 
         enum CodingKeys: String, CodingKey {
-            case type, content, thumbnail, url, id, video, zvideo, cover
-            case title, name
+            case type, content, thumbnail, url, video, zvideo, cover
+            case title, name, playlist
             case ownText = "own_text"
             case videoID = "video_id"
             case zvideoID = "zvideo_id"
             case coverURL = "cover_url"
+            case playList = "play_list"
         }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             type = c.string(.type)
-            // content 可能是字符串、数字 id 或视频字典
-            content = c.string(.content) ?? c.flexID(.content)
+            // content 可能是字符串或视频字典；纯数字是段落内容，
+            // 不是 zvideo id，不再当视频标识。
+            content = c.string(.content)
             ownText = c.string(.ownText)
             thumbnail = c.string(.thumbnail)
             url = c.string(.url)
@@ -736,30 +813,54 @@ struct RawFeedTarget: Decodable, Sendable {
             cover = c.string(.cover) ?? c.string(.coverURL)
             title = c.string(.title)
             name = c.string(.name)
+            // playlist：段顶层，或 video/zvideo/content 嵌套字典里
+            let topItems = (try? c.decodeIfPresent(
+                [PlaylistItem].self, forKey: .playlist)) ?? nil
+                ?? (try? c.decodeIfPresent(
+                    [PlaylistItem].self, forKey: .playList)) ?? nil
+            streams = (topItems ?? []).compactMap(\.stream)
+            // video/zvideo 嵌套字典的 id 才是视频 id；
+            // content 字典的 id 含义不明，只取它的 playlist/封面。
             let nested = (try? c.decodeIfPresent(VideoRef.self,
                                                  forKey: .video)) ?? nil
                 ?? (try? c.decodeIfPresent(VideoRef.self,
                                            forKey: .zvideo)) ?? nil
-                ?? (try? c.decodeIfPresent(VideoRef.self,
-                                           forKey: .content)) ?? nil
-            nestedVideoID = nested?.id
-            nestedVideoURL = nested?.url
-            if thumbnail == nil { thumbnail = nested?.thumbnail }
-            if cover == nil { cover = nested?.cover }
-            // type=video/zvideo 时 id 字段即视频 id
-            if explicitVideoID == nil, isVideoType {
-                explicitVideoID = c.flexID(.id)
+            let contentRef = (try? c.decodeIfPresent(
+                VideoRef.self, forKey: .content)) ?? nil
+            if explicitVideoID == nil {
+                explicitVideoID = nested?.id
             }
+            nestedVideoURL = nested?.url ?? contentRef?.url
+            if streams.isEmpty {
+                streams = nested?.streams ?? []
+            }
+            if streams.isEmpty {
+                streams = contentRef?.streams ?? []
+            }
+            if thumbnail == nil {
+                thumbnail = nested?.thumbnail ?? contentRef?.thumbnail
+            }
+            if cover == nil { cover = nested?.cover ?? contentRef?.cover }
             if explicitVideoID?.isEmpty == true { explicitVideoID = nil }
-            if nestedVideoID?.isEmpty == true { nestedVideoID = nil }
             if content?.isEmpty == true { content = nil }
+            // url 本身就是 mp4/m3u8 直链时也算一条 stream
+            if streams.isEmpty, isVideoType, let url,
+               Self.isDirectStreamURL(url) {
+                streams = [VideoStream(url: url)]
+            }
         }
 
         var isVideoType: Bool {
             type == "video" || type == "zvideo"
         }
 
-        /// 从 URL 里抠 /zvideo/{id} 或 /video/{id}
+        static func isDirectStreamURL(_ string: String) -> Bool {
+            let path = URL(string: string)?.path.lowercased() ?? ""
+            return path.hasSuffix(".mp4") || path.hasSuffix(".m3u8")
+                || path.hasSuffix(".mov")
+        }
+
+        /// 从 URL 里抠 /zvideo/{id}（只认 zvideo，不认 /video/）
         static func videoID(fromURL string: String?) -> String? {
             guard let string,
                   let comps = URLComponents(string: string) else {
@@ -767,39 +868,25 @@ struct RawFeedTarget: Decodable, Sendable {
             }
             let parts = comps.path.split(separator: "/").map(String.init)
             for (i, part) in parts.enumerated()
-            where (part == "zvideo" || part == "video")
-                && i + 1 < parts.count {
+            where part == "zvideo" && i + 1 < parts.count {
                 let candidate = parts[i + 1]
                 if candidate.allSatisfy(\.isNumber) { return candidate }
             }
             return nil
         }
 
+        /// 真 zvideo id；没有就是 nil（想法视频通常只有 playlist）
         var videoID: String? {
             if let explicitVideoID, !explicitVideoID.isEmpty {
                 return explicitVideoID
             }
-            if let nestedVideoID, !nestedVideoID.isEmpty {
-                return nestedVideoID
-            }
-            if let id = Self.videoID(fromURL: url)
+            return Self.videoID(fromURL: url)
                 ?? Self.videoID(fromURL: nestedVideoURL)
-                ?? Self.videoID(fromURL: content) {
-                return id
-            }
-            // content 是纯数字且本段是视频类型：当作视频 id
-            if isVideoType, let content, !content.isEmpty,
-               content.allSatisfy(\.isNumber) {
-                return content
-            }
-            return nil
+                ?? Self.videoID(fromURL: content)
         }
 
         var isVideo: Bool {
-            isVideoType || explicitVideoID != nil
-                || nestedVideoID != nil
-                || Self.videoID(fromURL: url) != nil
-                || Self.videoID(fromURL: nestedVideoURL) != nil
+            isVideoType || !streams.isEmpty || videoID != nil
         }
 
         var videoCover: String? { thumbnail ?? cover }

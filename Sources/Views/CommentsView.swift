@@ -304,31 +304,10 @@ struct CommentContentView: View {
             commentImage(url)
         case .divider:
             Divider()
-        case .video(let id, let cover, let title):
-            Button {
-                if let u = URL(string: "https://www.zhihu.com/zvideo/\(id)") {
-                    LinkOpener(push: push).open(u)
-                }
-            } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                    if let cover {
-                        ZStack {
-                            CachedImage(url: cover, animated: false)
-                                .frame(maxWidth: 280)
-                            Image(systemName: "play.circle.fill")
-                                .font(.system(size: 40))
-                                .foregroundStyle(.white.opacity(0.92))
-                                .shadow(radius: 6)
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                    }
-                    Label(title ?? "播放视频",
-                          systemImage: "play.circle.fill")
-                        .font(font).foregroundStyle(Theme.accent)
-                        .multilineTextAlignment(.leading)
-                }
-            }
-            .buttonStyle(.borderless)
+        case .video(let id, let streams, let cover, let title):
+            InlineVideoView(videoID: id, streams: streams,
+                            cover: cover, title: title)
+                .frame(maxWidth: 320)
         case .linkCard(let title, let url):
             Button {
                 if let u = URL(string: url) {
