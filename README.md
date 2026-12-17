@@ -26,11 +26,10 @@ https://raw.githubusercontent.com/ggjff/zhijian/main/apps.json
 
 Release 里是未签名 IPA，需自签安装。最低 iOS 18.4。
 
-内置 Safari 扩展「知简跳转」：知乎页面右下角浮动按钮一键跳知简，
-在 设置→Safari→扩展 里开启并允许访问 zhihu.com。
-注意：扩展会多占一个 App ID。用免费 Apple ID 自签（SideStore/AltStore）
-时，7 天内最多注册 10 个 App ID，安装/刷新报 App ID 不够多半是这个原因；
-用证书签（付费开发者/企业证书）没有这个限制。
+知简认领 zhihu:// 跳转协议：手机没装知乎官方 App 时，
+其他 App/网页里的 zhihu:// 跳转会直接打开知简。
+装了官方 App 时由系统决定打开哪个，知简无法保证；
+设置里有「zhihu:// 跳转到知简」开关可关闭处理。
 
 ## 构建
 
