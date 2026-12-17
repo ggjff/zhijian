@@ -78,6 +78,11 @@ struct AuthorHeader: View {
     /// 回答页作者栏右侧显示关注/取关按钮（文章/想法不显示）。
     var showFollowButton = false
     @Environment(\.pushRoute) private var push
+    @Environment(\.dismiss) private var dismiss
+    /// 浮动返回按钮位置（可拖动，贴边吸附，记住位置）。
+    @AppStorage("backButtonX") private var backButtonX = -1.0
+    @AppStorage("backButtonY") private var backButtonY = -1.0
+    @State private var backButtonDrag: CGSize = .zero
     @Environment(SessionStore.self) private var session
     @State private var following = false
     @State private var followBusy = false
@@ -359,6 +364,48 @@ struct AnswerDetailView: View {
             .overlay(alignment: .bottomTrailing) {
                 if let currentAnswer {
                     floatingActions(currentAnswer)
+                }
+            }
+            // 浮动返回按钮（右滑返回与横向翻页冲突，放弃手势；
+            // 可拖动，松手贴最近的左右边缘，位置记住）
+            .overlay {
+                GeometryReader { geo in
+                    let baseX = backButtonX < 0
+                        ? 40.0 : backButtonX
+                    let baseY = backButtonY < 0
+                        ? geo.size.height - 90 : backButtonY
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 17,
+                                          weight: .semibold))
+                            .frame(width: 48, height: 48)
+                            .background(.ultraThinMaterial,
+                                        in: Circle())
+                            .overlay(Circle().stroke(
+                                Color.primary.opacity(0.08)))
+                            .shadow(color: .black.opacity(0.12),
+                                    radius: 6, y: 2)
+                    }
+                    .buttonStyle(.plain)
+                    .position(
+                        x: baseX + backButtonDrag.width,
+                        y: baseY + backButtonDrag.height)
+                    .gesture(
+                        DragGesture(minimumDistance: 8)
+                            .onChanged { backButtonDrag = $0.translation }
+                            .onEnded { value in
+                                let x = baseX + value.translation.width
+                                let y = baseY + value.translation.height
+                                backButtonX = x < geo.size.width / 2
+                                    ? 40 : geo.size.width - 40
+                                backButtonY = min(
+                                    max(y, 70),
+                                    geo.size.height - 60)
+                                backButtonDrag = .zero
+                            })
+                    .accessibilityLabel("返回")
                 }
             }
             .overlay(alignment: .bottom) {
