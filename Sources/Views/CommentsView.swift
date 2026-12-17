@@ -97,12 +97,12 @@ struct CommentRow: View {
     @State private var childrenLoading = false
     @State private var expanded = false
 
-    init(comment: Comment) {
+    init(comment: Comment, contentAuthorID: String? = nil) {
         self.comment = comment
+        self.contentAuthorID = contentAuthorID
         _liked = State(initialValue: comment.liked)
         _likeCount = State(initialValue: comment.likeCount)
     }
-
     /// 楼中楼总数（接口计数与已拿到条数取大，避免计数不准）。
     private var childTotal: Int {
         max(comment.childCommentCount,
