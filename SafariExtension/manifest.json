@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "知简跳转",
+  "description": "在知乎页面显示浮动按钮，一键跳到知简打开当前内容。",
+  "version": "1.0",
+  "content_scripts": [
+    {
+      "matches": [
+        "*://www.zhihu.com/*",
+        "*://zhuanlan.zhihu.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "permissions": [],
+  "host_permissions": [
+    "*://www.zhihu.com/*",
+    "*://zhuanlan.zhihu.com/*"
+  ]
+}
