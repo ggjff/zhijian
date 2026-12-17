@@ -465,102 +465,29 @@ struct MeView: View {
             }
             Section("设置") {
                 NavigationLink {
+                    GeneralSettingsView()
+                } label: { Label("通用", systemImage: "gearshape") }
+                NavigationLink {
                     AppearanceSettingsView()
-                } label: {
-                    Text("外观")
-                }
+                } label: { Label("外观", systemImage: "paintpalette") }
                 NavigationLink {
                     FilterSettingsView()
-                } label: {
-                    Text("过滤与推荐")
-                }
+                } label: { Label("过滤与推荐", systemImage: "line.3.horizontal.decrease.circle") }
                 NavigationLink {
                     VideoSettingsView()
-                } label: {
-                    Text("视频与 GIF")
-                }
-                if session.isLoggedIn {
-                    Picker("默认收藏夹",
-                           selection: $defaultCollectionID) {
-                        Text("未设置（用第一个）").tag("")
-                        if !defaultCollectionID.isEmpty,
-                           !collectionFolders.contains(
-                               where: { $0.id == defaultCollectionID }) {
-                            Text(defaultCollectionName.isEmpty
-                                 ? "默认收藏夹"
-                                 : defaultCollectionName)
-                                .tag(defaultCollectionID)
-                        }
-                        ForEach(collectionFolders) { folder in
-                            Text(folder.title).tag(folder.id)
-                        }
-                    }
-                    .onChange(of: defaultCollectionID) { _, newID in
-                        defaultCollectionName = collectionFolders
-                            .first { $0.id == newID }?.title ?? ""
-                    }
-                } else {
-                    HStack {
-                        Text("默认收藏夹")
-                        Spacer()
-                        Text("请先登录")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Toggle("记录浏览历史", isOn: $recordBrowseHistory)
-                    .tint(Theme.accent)
-                Toggle("显示热榜", isOn: $showHotList)
-                    .tint(Theme.accent)
-                Toggle("显示搜索历史", isOn: $showSearchHistory)
-                    .tint(Theme.accent)
-                Toggle("回答切换震动", isOn: $answerSwitchHaptic)
-                    .tint(Theme.accent)
-                VStack(alignment: .leading, spacing: 4) {
-                    Toggle("zhihu:// 跳转到知简",
-                           isOn: $handleZhihuScheme)
-                        .tint(Theme.accent)
-                    Text("知简认领了 zhihu:// 协议：手机没装知乎官方 App 时，其他 App/网页里的 zhihu:// 跳转会打开知简。装了官方 App 时由系统决定打开哪个，知简无法保证。关闭后，跳到知简的 zhihu:// 链接将不处理。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Picker("缓存上限", selection: $cacheLimitMB) {
-                    Text("100 MB").tag(100)
-                    Text("200 MB").tag(200)
-                    Text("500 MB").tag(500)
-                    Text("1 GB").tag(1024)
-                    Text("2 GB").tag(2048)
-                    Text("不限制").tag(0)
-                }
-                .onChange(of: cacheLimitMB) { _, _ in
-                    Task {
-                        await CacheManager.enforceLimit(api: session.api)
-                        cacheSize = await Task.detached {
-                            CacheManager.totalSize()
-                        }.value
-                    }
-                }
-                Button {
-                    showClearCacheConfirm = true
-                } label: {
-                    HStack {
-                        Text("清除缓存")
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        if clearingCache {
-                            ProgressView()
-                        } else if let cacheSize {
-                            Text(CacheManager.format(cacheSize))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .disabled(clearingCache)
+                } label: { Label("视频与 GIF", systemImage: "play.rectangle") }
+                NavigationLink {
+                    CollectionSettingsView()
+                } label: { Label("收藏", systemImage: "star") }
+                NavigationLink {
+                    StorageSettingsView()
+                } label: { Label("存储", systemImage: "internaldrive") }
             }
             Section {
                 NavigationLink {
                     AboutView()
                 } label: {
-                    Text("关于")
+                    Label("关于", systemImage: "info.circle")
                 }
             }
             // 退出登录放最下边，避免在收藏夹附近误触
@@ -569,14 +496,15 @@ struct MeView: View {
                     Button(role: .destructive) {
                         showLogoutConfirm = true
                     } label: {
-                        Text("退出登录")
+                        Label("退出登录",
+                              systemImage: "rectangle.portrait.and.arrow.right")
                     }
                 }
             }
         }
         // 卡片视图关：空白底 + 分割线，banner 顶到屏幕边缘；
         // 开：系统分组卡片样式。
-        .modifier(ProfileListStyle(card: homeListStyle == "card"))
+        .modifier(ProfileListStyle(topEdge: true))
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -743,7 +671,6 @@ struct FilterSettingsView: View {
 
     var body: some View {
         List {
-            Section("屏蔽推广与营销内容") {
                 filterToggle("知乎盐选付费内容", icon: "diamond",
                              isOn: $blockPaid)
                 filterToggle("知乎广告平台推广", icon: "megaphone",
@@ -759,8 +686,7 @@ struct FilterSettingsView: View {
                              isOn: $blockOrgAuthor)
                 filterToggle("广告主发布的内容", icon: "banknote",
                              isOn: $blockAdvertiser)
-            }
-            Section {
+            
                 filterToggle("启用质量过滤", icon: "chart.bar",
                              isOn: $enableQuality)
                 Picker(selection: $qualityLevel) {
@@ -771,20 +697,12 @@ struct FilterSettingsView: View {
                     Label("过滤强度", systemImage: "gauge.with.needle")
                 }
                 .disabled(!enableQuality)
-            } header: {
-                Text("过滤低质量内容")
-            } footer: {
                 Text("推广屏蔽与质量过滤仅作用于推荐流，关注流与热榜不过滤。修改后下拉刷新信息流生效。")
-            }
-            Section {
                 filterToggle("长按不感兴趣", icon: "eye.slash",
                              isOn: $longPressUninterested)
-            } header: {
-                Text("推荐反馈")
-            } footer: {
                 Text("开启后长按信息流卡片可标记不感兴趣，减少相似推荐。")
-            }
         }
+        .modifier(ProfileListStyle())
         .navigationTitle("过滤与推荐")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -811,14 +729,12 @@ struct AppearanceSettingsView: View {
 
     var body: some View {
         List {
-            Section {
                 Picker("主题", selection: $appearance) {
                     Text("跟随系统").tag("system")
                     Text("浅色").tag("light")
                     Text("深色").tag("dark")
                 }
-            }
-            Section {
+            
                 Picker("正文字号", selection: $fontScale) {
                     Text("小").tag(0.9)
                     Text("标准").tag(1.0)
@@ -828,22 +744,17 @@ struct AppearanceSettingsView: View {
                 Text("知简正文字号预览，回答与评论按此大小显示。")
                     .font(ReadingFont.body(scale: fontScale))
                     .foregroundStyle(.secondary)
-            }
-            Section {
+            
                 Toggle("卡片视图", isOn: Binding(
                     get: { homeListStyle == "card" },
                     set: { homeListStyle = $0 ? "card" : "dashed" }))
                     .tint(Theme.accent)
-            } footer: {
-                Text("关掉时首页信息流和「我的」页为空白底分割线；打开为卡片样式。")
-            }
-            Section {
+            Text("关掉时首页信息流和「我的」页为空白底分割线；打开为卡片样式。")
                 Toggle("「我的」banner 图", isOn: $showMeBanner)
                     .tint(Theme.accent)
-            } footer: {
-                Text("关掉后「我的」页顶部只显示头像和名称，不显示 banner 图。")
-            }
+            Text("关掉后「我的」页顶部只显示头像和名称，不显示 banner 图。")
         }
+        .modifier(ProfileListStyle())
         .navigationTitle("外观")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -860,17 +771,14 @@ struct AboutView: View {
 
     var body: some View {
         List {
-            Section {
                 LabeledContent("版本", value: versionText)
                 LabeledContent("协议", value: "GPL-3.0")
-            } footer: {
-                Text("知简是第三方开源客户端，与知乎官方无关。接口逻辑参考 huamurui/zhihu-minus-minus。")
-            }
-            Section("原则") {
+            Text("知简是第三方开源客户端，与知乎官方无关。接口逻辑参考 huamurui/zhihu-minus-minus。")
                 Text("只看不发：不提供写回答、文章、想法与发评论等创作功能，专注阅读；赞同、收藏、关注等轻互动保留。")
                 Text("简洁优先：界面与功能做减法，不堆砌入口，不打扰阅读。")
-            }
+            
         }
+        .modifier(ProfileListStyle())
         .navigationTitle("关于")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -887,7 +795,6 @@ struct VideoSettingsView: View {
 
     var body: some View {
         List {
-            Section {
                 Picker("默认清晰度", selection: $quality) {
                     Text("1080p").tag("fhd")
                     Text("720p").tag("hd")
@@ -896,16 +803,12 @@ struct VideoSettingsView: View {
                 }
                 Toggle("自动播放", isOn: $autoplay)
                     .tint(Theme.accent)
-            } footer: {
-                Text("打开视频页时按默认清晰度播放；该清晰度不存在时自动用最接近的。播放页里临时切换清晰度会同步更新这里。关闭自动播放后需点按播放。")
-            }
-            Section {
+            Text("打开视频页时按默认清晰度播放；该清晰度不存在时自动用最接近的。播放页里临时切换清晰度会同步更新这里。关闭自动播放后需点按播放。")
                 Toggle("GIF 自动播放", isOn: $gifAutoplay)
                     .tint(Theme.accent)
-            } footer: {
-                Text("正文、想法与评论里的 GIF 动图自动循环播放；关闭后只显示静态首帧。")
-            }
+            Text("正文、想法与评论里的 GIF 动图自动循环播放；关闭后只显示静态首帧。")
         }
+        .modifier(ProfileListStyle())
         .navigationTitle("视频与 GIF")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
@@ -914,18 +817,186 @@ struct VideoSettingsView: View {
 
 
 /// 我的页列表样式：卡片视图开关控制。
-private struct ProfileListStyle: ViewModifier {
-    let card: Bool
+struct ProfileListStyle: ViewModifier {
+    var card: Bool? = nil
+    var topEdge = false
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
     @ViewBuilder
     func body(content: Content) -> some View {
-        if card {
+        if card ?? (homeListStyle == "card") {
             content.listStyle(.insetGrouped)
-        } else {
+        } else if topEdge {
             content
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .background(Color(uiColor: .systemBackground))
                 .ignoresSafeArea(edges: .top)
+        } else {
+            content
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .background(Color(uiColor: .systemBackground))
+        }
+    }
+}
+
+
+/// 设置二级菜单：通用。
+private struct GeneralSettingsView: View {
+    @AppStorage("showSearchHistory") private var showSearchHistory = true
+    @AppStorage("showHotList") private var showHotList = true
+    @AppStorage(BrowseHistory.enabledKey)
+    private var recordBrowseHistory = true
+    @AppStorage("answerSwitchHaptic")
+    private var answerSwitchHaptic = true
+    @AppStorage("handleZhihuScheme")
+    private var handleZhihuScheme = true
+
+    var body: some View {
+        List {
+                Toggle("记录浏览历史", isOn: $recordBrowseHistory)
+                    .tint(Theme.accent)
+                Toggle("显示热榜", isOn: $showHotList)
+                    .tint(Theme.accent)
+                Toggle("显示搜索历史", isOn: $showSearchHistory)
+                    .tint(Theme.accent)
+                Toggle("回答切换震动", isOn: $answerSwitchHaptic)
+                    .tint(Theme.accent)
+            
+                Toggle("zhihu:// 跳转到知简",
+                       isOn: $handleZhihuScheme)
+                    .tint(Theme.accent)
+            Text("知简认领了 zhihu:// 协议：手机没装知乎官方 App 时，其他 App/网页里的 zhihu:// 跳转会打开知简。装了官方 App 时由系统决定打开哪个，知简无法保证。关闭后，跳到知简的 zhihu:// 链接将不处理。")
+        }
+        .modifier(ProfileListStyle())
+        .navigationTitle("通用")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// 设置二级菜单：收藏。
+private struct CollectionSettingsView: View {
+    @Environment(SessionStore.self) private var session
+    @AppStorage(DefaultCollection.idKey)
+    private var defaultCollectionID = ""
+    @AppStorage(DefaultCollection.nameKey)
+    private var defaultCollectionName = ""
+    @State private var folders: [CollectionFolder] = []
+
+    var body: some View {
+        List {
+                if session.isLoggedIn {
+                    Picker("默认收藏夹",
+                           selection: $defaultCollectionID) {
+                        Text("未设置（用第一个）").tag("")
+                        if !defaultCollectionID.isEmpty,
+                           !folders.contains(
+                               where: { $0.id == defaultCollectionID }) {
+                            Text(defaultCollectionName.isEmpty
+                                 ? "默认收藏夹"
+                                 : defaultCollectionName)
+                                .tag(defaultCollectionID)
+                        }
+                        ForEach(folders) { folder in
+                            Text(folder.title).tag(folder.id)
+                        }
+                    }
+                    .onChange(of: defaultCollectionID) { _, newID in
+                        defaultCollectionName = folders
+                            .first { $0.id == newID }?.title ?? ""
+                    }
+                } else {
+                    HStack {
+                        Text("默认收藏夹")
+                        Spacer()
+                        Text("请先登录")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            
+        }
+        .modifier(ProfileListStyle())
+        .navigationTitle("收藏")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            guard session.isLoggedIn else { return }
+            await session.ready()
+            if session.me == nil { await session.refreshMe() }
+            guard let key = session.me?.profileKey,
+                  !key.isEmpty else { return }
+            if let page = try? await session.api.myCollections(
+                userKey: key, offset: 0) {
+                folders = page.data.filter { !$0.id.isEmpty }
+            }
+        }
+    }
+}
+
+/// 设置二级菜单：存储。
+private struct StorageSettingsView: View {
+    @Environment(SessionStore.self) private var session
+    @AppStorage(CacheManager.limitKey) private var cacheLimitMB = 500
+    @State private var cacheSize: Int64?
+    @State private var clearing = false
+    @State private var showConfirm = false
+
+    var body: some View {
+        List {
+                Picker("缓存上限", selection: $cacheLimitMB) {
+                    Text("100 MB").tag(100)
+                    Text("200 MB").tag(200)
+                    Text("500 MB").tag(500)
+                    Text("1 GB").tag(1024)
+                    Text("2 GB").tag(2048)
+                    Text("不限制").tag(0)
+                }
+                .onChange(of: cacheLimitMB) { _, _ in
+                    Task {
+                        await CacheManager.enforceLimit(api: session.api)
+                        cacheSize = await Task.detached {
+                            CacheManager.totalSize()
+                        }.value
+                    }
+                }
+                Button {
+                    showConfirm = true
+                } label: {
+                    HStack {
+                        Text("清除缓存")
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        if clearing {
+                            ProgressView()
+                        } else if let cacheSize {
+                            Text(CacheManager.format(cacheSize))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .disabled(clearing)
+            
+        }
+        .modifier(ProfileListStyle())
+        .navigationTitle("存储")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            cacheSize = await Task.detached {
+                CacheManager.totalSize()
+            }.value
+        }
+        .confirmationDialog("清除缓存？", isPresented: $showConfirm,
+                            titleVisibility: .visible) {
+            Button("清除", role: .destructive) {
+                Task {
+                    clearing = true
+                    _ = await CacheManager.clear(api: session.api)
+                    cacheSize = await Task.detached {
+                        CacheManager.totalSize()
+                    }.value
+                    clearing = false
+                }
+            }
+            Button("取消", role: .cancel) {}
         }
     }
 }
