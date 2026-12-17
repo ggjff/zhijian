@@ -37,13 +37,32 @@ struct HomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Picker("频道", selection: $tab) {
+                // 无框文字标签：选中变色 + 下方横线
+                HStack(spacing: 20) {
                     ForEach(visibleTabs, id: \.self) { t in
-                        Text(t.rawValue).tag(t)
+                        Button {
+                            tab = t
+                        } label: {
+                            VStack(spacing: 3) {
+                                Text(t.rawValue)
+                                    .font(.system(
+                                        size: 19,
+                                        weight: tab == t
+                                            ? .semibold : .regular))
+                                    .foregroundStyle(
+                                        tab == t
+                                            ? Theme.accent
+                                            : Color.secondary)
+                                Capsule()
+                                    .fill(tab == t
+                                          ? Theme.accent
+                                          : Color.clear)
+                                    .frame(width: 22, height: 2.5)
+                            }
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
-                .pickerStyle(.segmented)
-                .frame(width: CGFloat(visibleTabs.count) * 58)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

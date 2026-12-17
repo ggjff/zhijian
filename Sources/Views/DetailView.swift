@@ -344,7 +344,7 @@ struct AnswerDetailView: View {
                 .scrollIndicators(.hidden)
                 // 左边缘 28pt 内的右滑留给系统返回，
                 // 分页滚动不抢这个区域的触摸。
-                .background(EdgePopPriorityView()
+                .overlay(EdgePopPriorityView()
                     .frame(width: 0, height: 0))
                 .onChange(of: pageID) { _, newID in
                     // 翻页落定后同步当前段（浮动胶囊/历史/预载）。
@@ -1324,6 +1324,26 @@ struct EdgePopPriorityView: UIViewRepresentable {
             return originalDelegate?.responds(to: aSelector) ?? false
         }
 
+        @objc func edgePan(
+            _ gesture: UIScreenEdgePanGestureRecognizer) {
+            guard gesture.state == .ended,
+                  let host = gesture.view,
+                  gesture.translation(in: host).x > 60
+            else { return }
+            func findNav(_ vc: UIViewController?)
+                -> UINavigationController? {
+                guard let vc else { return nil }
+                if let nav = vc as? UINavigationController,
+                   nav.viewControllers.count > 1 { return nav }
+                for child in vc.children {
+                    if let nav = findNav(child) { return nav }
+                }
+                return findNav(vc.presentedViewController)
+            }
+            let root = host.window?.rootViewController
+            _ = findNav(root)?.popViewController(animated: true)
+        }
+
         override func forwardingTarget(
             for aSelector: Selector!) -> Any? {
             originalDelegate
@@ -1348,6 +1368,20 @@ struct EdgePopPriorityView: UIViewRepresentable {
                 coordinator.originalDelegate = pan.delegate
                 coordinator.scrollView = scrollView
                 pan.delegate = coordinator
+            }
+            // 兜底：左边缘手势直接 pop，分页 pan 等它失败
+            if let host = view.window?.rootViewController?.view,
+               host.gestureRecognizers?.contains(where: {
+                   $0.name == "zhijianEdgePop"
+               }) != true {
+                let edge = UIScreenEdgePanGestureRecognizer(
+                    target: coordinator,
+                    action: #selector(Coordinator.edgePan(_:)))
+                edge.edges = .left
+                edge.name = "zhijianEdgePop"
+                edge.delegate = coordinator
+                host.addGestureRecognizer(edge)
+                pan.require(toFail: edge)
             }
         }
     }
