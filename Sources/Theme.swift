@@ -29,6 +29,15 @@ enum Format {
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: date)
     }
+
+    /// 绝对日期（编辑日期等）：yyyy.MM.dd。
+    static func date(_ ts: Int) -> String {
+        guard ts > 0 else { return "" }
+        let f = DateFormatter()
+        f.dateFormat = "yyyy.MM.dd"
+        return f.string(
+            from: Date(timeIntervalSince1970: TimeInterval(ts)))
+    }
 }
 
 /// 知乎站内链接 -> 路由；外链返回 nil 走系统打开。
@@ -92,6 +101,28 @@ enum ZhihuLink {
                                 title: payload.title)
         }
         let url = unwrapped(url)
+        // 外部跳转协议：zhijian://open?url=<知乎链接>
+        // 或 zhijian://question/{qid}/answer/{aid} 直达。
+        if url.scheme == "zhijian" {
+            if url.host == "open",
+               let comps = URLComponents(
+                   url: url, resolvingAgainstBaseURL: false),
+               let target = comps.queryItems?
+                   .first(where: { $0.name == "url" })?.value,
+               let real = URL(string: target) {
+                return route(for: real)
+            }
+            if let host = url.host {
+                var comps = URLComponents()
+                comps.scheme = "https"
+                comps.host = "www.zhihu.com"
+                comps.path = "/" + host + url.path
+                if let real = comps.url {
+                    return route(for: real)
+                }
+            }
+            return nil
+        }
         guard let host = url.host, host.contains("zhihu.com") else { return nil }
         let parts = url.path.split(separator: "/").map(String.init)
         // /question/{qid}/answer/{aid}
