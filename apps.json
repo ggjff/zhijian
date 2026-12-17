@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "92",
+      "buildVersion": "94",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.20/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.20",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.22/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.22",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1408274,
-      "version": "1.0.20",
-      "versionDate": "2026-12-16T07:29:08Z",
+      "size": 1384013,
+      "version": "1.0.22",
+      "versionDate": "2026-12-17T02:14:23Z",
       "versions": [
+        {
+          "version": "1.0.22",
+          "buildVersion": "94",
+          "date": "2026-12-17T02:14:23Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.22/Zhijian.ipa",
+          "size": 1384013,
+          "localizedDescription": "- 回答切换改为原生横向分页：左右滑翻页、每页独立上下滚动、相邻回答预载；移除上下吸附和切换方式设置"
+        },
         {
           "version": "1.0.20",
           "buildVersion": "92",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.0/Zhijian.ipa",
           "size": 1274205,
           "localizedDescription": "- 正式版 1.0 发布\n- 新增视频播放：信息流/搜索/收藏里的视频可直接播放；设置里可选择默认清晰度与是否自动播放，播放页也可临时切换清晰度\n- 适配液态玻璃（iOS 26+），使用新 SDK 编译，最低仍支持 iOS 18.4\n- 修复关注列表只显示两条：过滤只作用于推荐流，关注流不再过滤；信息流一页内容太少时自动续拉下一页"
-        },
-        {
-          "version": "0.1.71",
-          "buildVersion": "71",
-          "date": "2026-12-15T22:24:19Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v0.1.71/Zhijian.ipa",
-          "size": 1251362,
-          "localizedDescription": "- 新增过滤与推荐设置（盐选/广告/学堂/引流/机构号等开关，含长按不感兴趣开关）\n- 回答页改为连续滚动，下一个回答直接接上\n- 首页信息流可选卡片/虚线列表（外观设置）\n- 图标底色改浅米白\n- 我的页头像内缩"
         }
       ]
     }
