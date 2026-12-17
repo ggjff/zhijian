@@ -242,3 +242,13 @@ enum ReadingFont {
         font(.body, scale: scale)
     }
 }
+
+
+/// 按压反馈：图标变主题色，不半透明。
+struct AccentPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(configuration.isPressed
+                             ? Theme.accent : Color.primary)
+    }
+}
