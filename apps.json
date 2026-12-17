@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "114",
+      "buildVersion": "122",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.42/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.42",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.50/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.50",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
       "size": 1415904,
-      "version": "1.0.42",
-      "versionDate": "2026-12-17T08:25:58Z",
+      "version": "1.0.50",
+      "versionDate": "2026-12-17T10:00:35Z",
       "versions": [
+        {
+          "version": "1.0.50",
+          "buildVersion": "122",
+          "date": "2026-12-17T10:00:35Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.50/Zhijian.ipa",
+          "size": 1415904,
+          "localizedDescription": "- 关注页单页拉取量加大到 50 条\n- 返回按钮拖动改全局坐标+同步手势，更跟手\n- 回答页关掉标题栏右滑返回，只用浮动按钮返回\n- 返回按钮改液态玻璃（iOS 26+；低版本用底色，与评论悬浮胶囊一致）\n- 评论区答主评论加「答主」标记（含楼中楼）"
+        },
         {
           "version": "1.0.42",
           "buildVersion": "114",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.13/Zhijian.ipa",
           "size": 1400101,
           "localizedDescription": "- 回答页加滑动阻尼：甩动距离变短，不再一甩滑过好几个回答；惯性停稳后当前回答占屏过半自动吸附到顶部\n- 「关于」新增原则：只看不发、简洁优先\n- 回答切换方式二选一（我的→设置）：上下滑动吸附（带阻尼）或左右滑动切换（左滑下一个、右滑上一个，切换时轻震，左边缘起手仍是右滑返回）"
-        },
-        {
-          "version": "1.0.11",
-          "buildVersion": "83",
-          "date": "2026-12-16T06:01:41Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.11/Zhijian.ipa",
-          "size": 1396239,
-          "localizedDescription": "- 修复回答切换吸附与手指拖动打架：拖动中不吸附，松手时相邻回答占屏过半才整屏吸附并震动\n- 视频框按视频真实比例适配（宽按屏幕宽度），封面完整显示不再裁切\n- 内联视频右下角加全屏按钮，点开全屏播放"
         }
       ]
     }
