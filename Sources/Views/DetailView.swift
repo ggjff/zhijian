@@ -685,6 +685,14 @@ struct AnswerDetailView: View {
                           systemImage: collected ? "star.fill" : "star")
                 }
                 Button {
+                    toggleTray(answer)
+                } label: {
+                    Label(FloatingTrayStore.shared.contains(
+                            answerID: currentID)
+                          ? "移出浮窗" : "加入浮窗",
+                          systemImage: "rectangle.stack")
+                }
+                Button {
                     UIPasteboard.general.string = answerURL(answer)
                     session.showToast("链接已复制")
                 } label: {
@@ -715,6 +723,20 @@ struct AnswerDetailView: View {
             .foregroundStyle(.primary)
             .frame(width: 44, height: 48)
             .contentShape(Rectangle())
+    }
+
+    /// 加入/移出浮窗暂存（右下角浮窗按钮点开列表重看）。
+    private func toggleTray(_ answer: Answer) {
+        let store = FloatingTrayStore.shared
+        if store.contains(answerID: currentID) {
+            store.remove(answerID: currentID)
+            session.showToast("已移出浮窗")
+        } else {
+            store.add(answerID: currentID,
+                      title: shareTitle(answer),
+                      authorName: answer.author?.name ?? "")
+            session.showToast("已加入浮窗")
+        }
     }
 
     private func answerURL(_ answer: Answer) -> String {

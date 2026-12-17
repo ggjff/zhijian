@@ -52,6 +52,9 @@ struct RootView: View {
         )) { item in
             VerificationView(url: item.url)
         }
+        .overlay {
+            FloatingTrayButton()
+        }
         .overlay(alignment: .bottom) {
             if let toast = session.toast {
                 Text(toast)

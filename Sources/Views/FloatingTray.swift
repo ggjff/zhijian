@@ -1,0 +1,193 @@
+import SwiftUI
+
+/// 浮窗条目：暂存的回答（标题+作者+id），本地持久化。
+struct TrayItem: Codable, Identifiable, Equatable {
+    var id: String { "answer-\(answerID)" }
+    let answerID: String
+    let title: String
+    let authorName: String
+    let addedAt: Date
+}
+
+/// 浮窗暂存：回答页胶囊「更多」里加入，全局浮窗按钮点开列表，
+/// 点条目重新打开回答。重启保留（UserDefaults JSON）。
+@Observable
+final class FloatingTrayStore {
+    static let shared = FloatingTrayStore()
+    private(set) var items: [TrayItem] = []
+    private let key = "floatingTrayItems"
+
+    private init() {
+        if let data = UserDefaults.standard.data(forKey: key),
+           let decoded = try? JSONDecoder().decode(
+               [TrayItem].self, from: data) {
+            items = decoded
+        }
+    }
+
+    func contains(answerID: String) -> Bool {
+        items.contains { $0.answerID == answerID }
+    }
+
+    /// 加入浮窗（已在则移到最前），返回是否新加入。
+    @discardableResult
+    func add(answerID: String, title: String,
+             authorName: String) -> Bool {
+        let existed = contains(answerID: answerID)
+        items.removeAll { $0.answerID == answerID }
+        items.insert(TrayItem(answerID: answerID, title: title,
+                              authorName: authorName,
+                              addedAt: Date()), at: 0)
+        save()
+        return !existed
+    }
+
+    func remove(answerID: String) {
+        items.removeAll { $0.answerID == answerID }
+        save()
+    }
+
+    func clear() {
+        items = []
+        save()
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(items) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+}
+
+/// 全局浮窗按钮：有暂存条目时显示，带数量角标，可拖动贴边、记住位置。
+struct FloatingTrayButton: View {
+    var store = FloatingTrayStore.shared
+    @State private var showPanel = false
+    @AppStorage("trayButtonX") private var buttonX = -1.0
+    @AppStorage("trayButtonY") private var buttonY = -1.0
+    @State private var drag: CGSize = .zero
+    @State private var dragged = false
+
+    var body: some View {
+        GeometryReader { geo in
+            if !store.items.isEmpty {
+                let baseX = buttonX < 0
+                    ? geo.size.width - 40 : buttonX
+                let baseY = buttonY < 0
+                    ? geo.size.height - 170 : buttonY
+                Button {
+                    if !dragged { showPanel = true }
+                } label: {
+                    ZStack(alignment: .topTrailing) {
+                        Image(systemName: "rectangle.stack")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 48, height: 48)
+                            .glassCapsule()
+                            .shadow(color: .black.opacity(0.18),
+                                    radius: 6, y: 2)
+                        Text("\(store.items.count)")
+                            .font(.caption2.bold())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Theme.accent, in: Capsule())
+                            .offset(x: 4, y: -4)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("浮窗，\(store.items.count) 条")
+                .position(x: baseX + drag.width,
+                          y: baseY + drag.height)
+                .gesture(
+                    DragGesture(minimumDistance: 4,
+                                coordinateSpace: .global)
+                        .onChanged { drag = $0.translation }
+                        .onEnded { value in
+                            dragged = true
+                            let x = min(max(baseX + value.translation.width,
+                                            32),
+                                        geo.size.width - 32)
+                            let y = min(max(baseY + value.translation.height,
+                                            80),
+                                        geo.size.height - 80)
+                            // 贴最近的左右边
+                            buttonX = x < geo.size.width / 2
+                                ? 40 : geo.size.width - 40
+                            buttonY = y
+                            drag = .zero
+                            DispatchQueue.main.asyncAfter(
+                                deadline: .now() + 0.1) {
+                                dragged = false
+                            }
+                        })
+            }
+        }
+        .sheet(isPresented: $showPanel) {
+            FloatingTrayPanel()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+    }
+}
+
+/// 浮窗列表：点条目打开回答（条目保留），左滑删除，右上角清空。
+struct FloatingTrayPanel: View {
+    var store = FloatingTrayStore.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(store.items) { item in
+                    Button {
+                        dismiss()
+                        // 等面板收起再跳转，避免导航被面板吞掉
+                        DispatchQueue.main.asyncAfter(
+                            deadline: .now() + 0.35) {
+                            NotificationCenter.default.post(
+                                name: .zhijianOpenRoute,
+                                object: Route.answer(
+                                    id: item.answerID,
+                                    title: item.title,
+                                    context: nil))
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.title)
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                            if !item.authorName.isEmpty {
+                                Text("\(item.authorName)的回答")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .onDelete { offsets in
+                    for offset in offsets {
+                        store.remove(
+                            answerID: store.items[offset].answerID)
+                    }
+                }
+            }
+            .listStyle(.plain)
+            .navigationTitle("浮窗")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("清空") {
+                        store.clear()
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
