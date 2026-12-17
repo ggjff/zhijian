@@ -82,9 +82,21 @@ extension APIClient {
             }
         }
         let paging = resp.paging
-        return FeedPage(cards: cards,
-                        nextURL: (paging?.next.isEmpty == false) ? paging?.next : nil,
-                        isEnd: paging?.isEnd ?? true)
+        var nextURL = (paging?.next.isEmpty == false)
+            ? paging?.next : nil
+        var isEnd = paging?.isEnd ?? true
+        // App 动态接口偶尔不给 paging.next：按 offset 自行续页，
+        // 直到返回空页为止，避免关注页停在最近几条。
+        if tab == .following, nextURL == nil,
+           resp.data.count >= 10 {
+            let offset = rankOffset + resp.data.count
+            nextURL = Self.appMomentsURL(offset: offset)
+                .absoluteString
+            isEnd = false
+        }
+        if resp.data.isEmpty { isEnd = true }
+        return FeedPage(cards: cards, nextURL: nextURL,
+                        isEnd: isEnd)
     }
 
     func feed(tab: FeedTab, nextURL: String? = nil,
@@ -120,12 +132,8 @@ extension APIClient {
                     rankOffset: 0, tab: .hot)
             }
         case .following:
-            if await isLoggedIn {
-                let url = ZhihuURL.make(ZhihuURL.web, "/api/v3/moments",
-                                        [("limit", "20")])
-                return try feedPage(from: try await getData(url),
-                                    rankOffset: 0, tab: .following)
-            }
+            // Web /api/v3/moments 只回最近一窗动态且分页不前进，
+            // 关注页改走 App moments_v3 timeline（分页走 paging.next）。
             let url = Self.appMomentsURL()
             let data = try await getData(url, extraHeaders: Self.appHeaders(for: url))
             return try feedPage(from: data, rankOffset: 0, tab: .following)
@@ -157,11 +165,14 @@ extension APIClient {
         ])
     }
 
-    static func appMomentsURL() -> URL {
+    static func appMomentsURL(offset: Int = 0) -> URL {
         ZhihuURL.make(ZhihuURL.appAPI, "/moments_v3", [
             ("action", "down"), ("ad_index", "7"), ("ad_slot_position", "7"),
-            ("feed_type", "timeline"), ("moment_start_offset", "0"),
-            ("offset", "0"), ("page_num", "1"), ("session_id", ""),
+            ("feed_type", "timeline"),
+            ("moment_start_offset", String(offset)),
+            ("offset", String(offset)),
+            ("page_num", String(offset / 10 + 1)),
+            ("session_id", ""),
         ])
     }
 
