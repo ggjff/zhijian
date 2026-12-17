@@ -392,8 +392,8 @@ struct AnswerDetailView: View {
                     .position(
                         x: baseX + backButtonDrag.width,
                         y: baseY + backButtonDrag.height)
-                    .gesture(
-                        DragGesture(minimumDistance: 8)
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 4, coordinateSpace: .global)
                             .onChanged { backButtonDrag = $0.translation }
                             .onEnded { value in
                                 let x = baseX + value.translation.width
@@ -430,7 +430,6 @@ struct AnswerDetailView: View {
         .background(Theme.pageBackground)
         .toolbarVisibility(.hidden, for: .navigationBar)
         // 系统右划返回：跟手视差、露出上一页（自绘位移会露白底）
-        .enableInteractivePop()
         .toolbarVisibility(.hidden, for: .tabBar)
         .task {
             refreshCurrentState()
