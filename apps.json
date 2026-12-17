@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "110",
+      "buildVersion": "114",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.38/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.38",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.42/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.42",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1405791,
-      "version": "1.0.38",
-      "versionDate": "2026-12-17T07:21:48Z",
+      "size": 1415904,
+      "version": "1.0.42",
+      "versionDate": "2026-12-17T08:25:58Z",
       "versions": [
+        {
+          "version": "1.0.42",
+          "buildVersion": "114",
+          "date": "2026-12-17T08:25:58Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.42/Zhijian.ipa",
+          "size": 1415904,
+          "localizedDescription": "- 关注页恢复 Web 动态接口，改按 offset 分页续拉更早动态（App 接口无内容）\n- 回答页放弃右滑返回，改浮动返回按钮，可拖动贴边并记住位置"
+        },
         {
           "version": "1.0.38",
           "buildVersion": "110",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.11/Zhijian.ipa",
           "size": 1396239,
           "localizedDescription": "- 修复回答切换吸附与手指拖动打架：拖动中不吸附，松手时相邻回答占屏过半才整屏吸附并震动\n- 视频框按视频真实比例适配（宽按屏幕宽度），封面完整显示不再裁切\n- 内联视频右下角加全屏按钮，点开全屏播放"
-        },
-        {
-          "version": "1.0.8",
-          "buildVersion": "80",
-          "date": "2026-12-16T05:42:44Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.8/Zhijian.ipa",
-          "size": 1384772,
-          "localizedDescription": "- 修复想法竖屏视频宽度撑出屏幕、左右裁切：视频块按屏幕宽度定尺寸\n- 回答页上下滑动时，下一/上一回答占屏过半自动整屏吸附（对齐顶部），吸附时轻震一下；「我的 → 设置」新增「回答切换震动」开关（默认开）"
         }
       ]
     }
