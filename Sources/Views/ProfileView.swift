@@ -306,6 +306,7 @@ struct MeView: View {
     @AppStorage(CacheManager.limitKey) private var cacheLimitMB = 500
     /// 设置开关：「我的」页 banner 图（默认开）。关时只显示头像+名称行。
     @AppStorage("showMeBanner") private var showMeBanner = true
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
     /// 设置开关：记录浏览历史（默认开）。
     @AppStorage(BrowseHistory.enabledKey)
     private var recordBrowseHistory = true
@@ -573,6 +574,9 @@ struct MeView: View {
                 }
             }
         }
+        // 卡片视图关：空白底 + 分割线，banner 顶到屏幕边缘；
+        // 开：系统分组卡片样式。
+        .modifier(ProfileListStyle(card: homeListStyle == "card"))
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -826,10 +830,12 @@ struct AppearanceSettingsView: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Picker("首页信息流", selection: $homeListStyle) {
-                    Text("虚线列表").tag("dashed")
-                    Text("卡片").tag("card")
-                }
+                Toggle("卡片视图", isOn: Binding(
+                    get: { homeListStyle == "card" },
+                    set: { homeListStyle = $0 ? "card" : "dashed" }))
+                    .tint(Theme.accent)
+            } footer: {
+                Text("关掉时首页信息流和「我的」页为空白底分割线；打开为卡片样式。")
             }
             Section {
                 Toggle("「我的」banner 图", isOn: $showMeBanner)
@@ -903,5 +909,23 @@ struct VideoSettingsView: View {
         .navigationTitle("视频与 GIF")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
+    }
+}
+
+
+/// 我的页列表样式：卡片视图开关控制。
+private struct ProfileListStyle: ViewModifier {
+    let card: Bool
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if card {
+            content.listStyle(.insetGrouped)
+        } else {
+            content
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .background(Color(uiColor: .systemBackground))
+                .ignoresSafeArea(edges: .top)
+        }
     }
 }

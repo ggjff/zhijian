@@ -483,11 +483,11 @@ struct FeedCardRow: View {
     }
 }
 
-/// 淡虚线分割（首页信息流行间）
+/// 淡实线分割（首页信息流行间）
 private struct DashedDivider: View {
     var body: some View {
         Line()
-            .stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            .stroke(style: StrokeStyle(lineWidth: 1))
             .foregroundStyle(Color.secondary.opacity(0.25))
             .frame(height: 1)
     }

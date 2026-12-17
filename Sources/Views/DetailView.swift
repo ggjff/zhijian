@@ -207,6 +207,7 @@ struct AnswerDetailView: View {
     @AppStorage("backButtonX") private var backButtonX = -1.0
     @AppStorage("backButtonY") private var backButtonY = -1.0
     @State private var backButtonDrag: CGSize = .zero
+    @State private var backButtonDragged = false
 
     init(answerID: String, questionTitle: String? = nil,
          context: AnswerContext? = nil) {
@@ -322,15 +323,16 @@ struct AnswerDetailView: View {
                                 for: CGFloat.self
                             ) { geometry in
                                 geometry.contentOffset.y
-                            } action: { _, offsetY in
+                            } action: { oldY, offsetY in
                                 pageOffsets[id] = offsetY
                                 guard i == index else { return }
-                                if offsetY > 56,
-                                   !titleCollapsed {
-                                    titleCollapsed = true
-                                } else if offsetY < 6,
-                                          titleCollapsed {
+                                // 上滑展开标题，下滑折叠
+                                let delta = offsetY - oldY
+                                if delta > 24, titleCollapsed {
                                     titleCollapsed = false
+                                } else if delta < -24,
+                                          !titleCollapsed {
+                                    titleCollapsed = true
                                 }
                             }
                             .onChange(of: commentsScrollTrigger) {
@@ -378,15 +380,18 @@ struct AnswerDetailView: View {
                     let baseY = backButtonY < 0
                         ? geo.size.height - 90 : backButtonY
                     Button {
-                        dismiss()
+                        // 拖动后松手不触发返回，只有点击才返回
+                        if !backButtonDragged { dismiss() }
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 17,
                                           weight: .semibold))
                             .frame(width: 48, height: 48)
                             .glassCircle()
+                            .shadow(color: .black.opacity(0.18),
+                                    radius: 6, y: 2)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AccentPressStyle())
                     .position(
                         x: baseX + backButtonDrag.width,
                         y: baseY + backButtonDrag.height)
@@ -394,6 +399,11 @@ struct AnswerDetailView: View {
                         DragGesture(minimumDistance: 4, coordinateSpace: .global)
                             .onChanged { backButtonDrag = $0.translation }
                             .onEnded { value in
+                                backButtonDragged = true
+                                DispatchQueue.main.asyncAfter(
+                                    deadline: .now() + 0.3) {
+                                    backButtonDragged = false
+                                }
                                 let x = baseX + value.translation.width
                                 let y = baseY + value.translation.height
                                 backButtonX = x < geo.size.width / 2
@@ -646,6 +656,7 @@ struct AnswerDetailView: View {
                 .frame(height: 48)
                 .contentShape(Rectangle())
             }
+            .buttonStyle(AccentPressStyle())
             .accessibilityLabel("评论")
             Divider()
                 .frame(height: 24)
