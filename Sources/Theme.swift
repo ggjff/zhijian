@@ -178,13 +178,23 @@ struct AnswerContext: Hashable {
 }
 
 extension View {
-    /// 液态玻璃胶囊（iOS 26+，新 SDK 编译）；低版本回退毛玻璃。
+    /// 液态玻璃胶囊（iOS 26+，新 SDK 编译）；低版本回退底色。
     @ViewBuilder
+    /// 液态玻璃圆形（iOS 26+）；低版本回退底色。
+    @ViewBuilder
+    func glassCircle() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.interactive(), in: Circle())
+        } else {
+            self.background(Color(uiColor: .systemBackground), in: Circle())
+        }
+    }
+
     func glassCapsule() -> some View {
         if #available(iOS 26.0, *) {
             self.glassEffect(.regular.interactive(), in: Capsule())
         } else {
-            self.background(.ultraThinMaterial, in: Capsule())
+            self.background(Color(uiColor: .systemBackground), in: Capsule())
         }
     }
 }
