@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "127",
+      "buildVersion": "129",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.55/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.55",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.57/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.57",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1427574,
-      "version": "1.0.55",
-      "versionDate": "2026-12-17T11:05:00Z",
+      "size": 1423604,
+      "version": "1.0.57",
+      "versionDate": "2026-12-17T11:33:44Z",
       "versions": [
+        {
+          "version": "1.0.57",
+          "buildVersion": "129",
+          "date": "2026-12-17T11:33:44Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.57/Zhijian.ipa",
+          "size": 1423604,
+          "localizedDescription": "- 返回按钮拖动松手不再误触发返回，只有点击才返回\n- 我的页去掉卡片改空白底分割线，banner 占满屏宽顶到顶部\n- 首页信息流分割线改实线\n- 外观设置改「卡片视图」开关控制首页/我的页样式\n- 回答页长标题上滑展开、下滑折叠\n- 设置分类收进二级菜单：通用（含存储/关于）/外观/内容\n- 点评论按钮准确跳到评论开头\n- 我的页图标尺寸对齐统一\n- 浏览历史/搜索历史/热榜开关移到内容"
+        },
         {
           "version": "1.0.55",
           "buildVersion": "127",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.20/Zhijian.ipa",
           "size": 1408274,
           "localizedDescription": "- 视频全屏按钮恢复，改放顶部中间，不与系统播放器左上投屏、右上静音、右下倍速重合\n- 修复已收藏内容收藏按钮显示空心：向收藏夹接口核实收藏状态"
-        },
-        {
-          "version": "1.0.17",
-          "buildVersion": "89",
-          "date": "2026-12-16T06:54:27Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.17/Zhijian.ipa",
-          "size": 1404889,
-          "localizedDescription": "- 左右滑动模式真正生效：只显示当前回答，上下滑动只滚当前回答内部，左滑下一个、右滑上一个（带震动）；不显示按钮与「上拉查看」\n- 删除自加的视频全屏按钮（与系统播放器右下角全屏图标重合），全屏用系统按钮"
         }
       ]
     }
