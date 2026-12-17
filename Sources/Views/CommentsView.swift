@@ -72,8 +72,22 @@ struct CommentsView: View {
     }
 }
 
+/// 答主标记（评论作者=内容作者时显示，本地比对 id，无需接口）。
+struct AuthorBadge: View {
+    var body: some View {
+        Text("答主")
+            .font(.caption2.bold())
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(Theme.accent.opacity(0.12),
+                        in: Capsule())
+    }
+}
+
 struct CommentRow: View {
     let comment: Comment
+    var contentAuthorID: String?
     @Environment(SessionStore.self) private var session
     @Environment(\.pushRoute) private var push
     @State private var liked: Bool
@@ -122,6 +136,10 @@ struct CommentRow: View {
                         AvatarView(url: comment.author?.avatarURL, size: 28)
                         Text(comment.author?.name ?? "知乎用户")
                             .font(.subheadline.bold())
+                        if let contentAuthorID,
+                           comment.author?.id == contentAuthorID {
+                            AuthorBadge()
+                        }
                     }
                 }
                 .buttonStyle(.plain)
@@ -160,7 +178,7 @@ struct CommentRow: View {
             .foregroundStyle(.secondary)
 
             ForEach(visibleChildren) { child in
-                ChildCommentRow(comment: child)
+                ChildCommentRow(comment: child, contentAuthorID: contentAuthorID)
                     .padding(.leading, 36)
             }
             if childrenLoading {
@@ -206,6 +224,7 @@ struct CommentRow: View {
 
 struct ChildCommentRow: View {
     let comment: Comment
+    var contentAuthorID: String?
     @Environment(\.pushRoute) private var push
 
     var body: some View {
@@ -214,6 +233,10 @@ struct ChildCommentRow: View {
                 AvatarView(url: comment.author?.avatarURL, size: 20)
                 Text(comment.author?.name ?? "知乎用户")
                     .font(.caption.bold())
+                if let contentAuthorID,
+                   comment.author?.id == contentAuthorID {
+                    AuthorBadge()
+                }
                 if let reply = comment.replyToAuthor?.name {
                     Text("回复 \(reply)")
                         .font(.caption).foregroundStyle(.secondary)
@@ -380,6 +403,7 @@ struct InlineCommentsView: View {
     let resource: APIClient.CommentResource
     let resourceID: String
     var totalCount: Int = 0
+    var contentAuthorID: String?
     @Environment(SessionStore.self) private var session
     @State private var comments: [Comment] = []
     @State private var nextOffset: String? = ""
@@ -408,7 +432,7 @@ struct InlineCommentsView: View {
                 EmptyStateView(text: "暂无评论")
             } else {
                 ForEach(comments) { comment in
-                    CommentRow(comment: comment)
+                    CommentRow(comment: comment, contentAuthorID: contentAuthorID)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 6)
                     Divider().padding(.leading, 16)

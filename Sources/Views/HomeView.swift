@@ -29,7 +29,7 @@ struct HomeView: View {
     private var state: FeedState { feeds[tab] ?? FeedState() }
 
     var body: some View {
-        feedList
+        feedList(tab)
         .background(isCardStyle ? Theme.pageBackground
                     : Color(uiColor: .systemBackground))
         // 首页不显示标题文字，推荐/关注切换放左上角，与搜索同排
@@ -89,15 +89,16 @@ struct HomeView: View {
     }
 
     @ViewBuilder
-    private var feedList: some View {
+    private func feedList(_ t: APIClient.FeedTab) -> some View {
+        let state = feeds[t] ?? FeedState()
         if state.cards.isEmpty && state.loading {
             LoadingView()
         } else if state.cards.isEmpty, let error = state.error {
             ErrorView(message: error) {
-                Task { await refresh(tab) }
+                Task { await refresh(t) }
             }
         } else if state.cards.isEmpty && state.loaded {
-            EmptyStateView(text: tab == .following && !session.isLoggedIn
+            EmptyStateView(text: t == .following && !session.isLoggedIn
                       ? "登录后查看关注动态" : "暂无内容")
         } else {
             List {
@@ -123,7 +124,7 @@ struct HomeView: View {
                         .listRowBackground(Color.clear)
                         .onAppear {
                             if card.id == state.cards.last?.id {
-                                Task { await loadMore(tab) }
+                                Task { await loadMore(t) }
                             }
                         }
                 }
@@ -131,14 +132,14 @@ struct HomeView: View {
                     LoadMoreFooter()
                         .listRowBackground(Color.clear)
                         .onAppear {
-                            Task { await loadMore(tab) }
+                            Task { await loadMore(t) }
                         }
                 }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .refreshable {
-                await refresh(tab)
+                await refresh(t)
             }
         }
     }

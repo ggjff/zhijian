@@ -198,6 +198,7 @@ struct AnswerDetailView: View {
     /// 已成为当前页过的回答：评论区保留不卸载，
     /// 翻回去不重拉评论、页高不塌；相邻预载页不在此列。
     @State private var visitedIDs: Set<String> = []
+    @State private var authorIDs: [String: String] = [:]
     /// 设置开关：回答翻页时震动（默认开）。
     @AppStorage("answerSwitchHaptic")
     private var answerSwitchHaptic = true
@@ -294,7 +295,9 @@ struct AnswerDetailView: View {
                                                 currentAnswer?.id == id
                                                 ? currentAnswer?
                                                     .commentCount ?? 0
-                                                : 0)
+                                                : 0,
+                                            contentAuthorID:
+                                                authorIDs[id])
                                         .id("comments-\(id)")
                                     }
                                     if isEnd,
@@ -381,12 +384,7 @@ struct AnswerDetailView: View {
                             .font(.system(size: 17,
                                           weight: .semibold))
                             .frame(width: 48, height: 48)
-                            .background(.ultraThinMaterial,
-                                        in: Circle())
-                            .overlay(Circle().stroke(
-                                Color.primary.opacity(0.08)))
-                            .shadow(color: .black.opacity(0.12),
-                                    radius: 6, y: 2)
+                            .glassCircle()
                     }
                     .buttonStyle(.plain)
                     .position(
@@ -497,6 +495,7 @@ struct AnswerDetailView: View {
 
     /// 段落加载完成回调：问题标题/序列定位、当前段状态刷新。
     private func handleLoaded(id: String, answer: Answer) {
+        authorIDs[id] = answer.author?.id
         if let title = answer.question?.title, !title.isEmpty {
             loadedQuestionTitle = title
         }
