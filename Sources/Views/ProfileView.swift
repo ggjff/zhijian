@@ -498,6 +498,9 @@ struct MeView: View {
         // 卡片视图关：空白底 + 分割线，banner 顶到屏幕边缘；
         // 开：系统分组卡片样式。
         .modifier(ProfileListStyle(topEdge: true, grouped: true))
+        .onChange(of: settingsDest) { _, dest in
+            FloatingTrayStore.shared.settingsActive = dest != nil
+        }
         .navigationDestination(item: $settingsDest) { dest in
             switch dest {
             case .general: GeneralSettingsView()

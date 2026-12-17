@@ -671,20 +671,6 @@ struct AnswerDetailView: View {
                 .frame(height: 24)
             Menu {
                 Button {
-                    Task { await toggleVote() }
-                } label: {
-                    Label(voted ? "已赞同 \(Format.count(voteCount))"
-                                : "赞同 \(Format.count(voteCount))",
-                          systemImage: voted ? "arrowtriangle.up.fill"
-                                             : "arrowtriangle.up")
-                }
-                Button {
-                    handleCollect()
-                } label: {
-                    Label(collected ? "已收藏" : "收藏",
-                          systemImage: collected ? "star.fill" : "star")
-                }
-                Button {
                     toggleTray(answer)
                 } label: {
                     Label(FloatingTrayStore.shared.contains(
@@ -693,10 +679,18 @@ struct AnswerDetailView: View {
                           systemImage: "rectangle.stack")
                 }
                 Button {
-                    UIPasteboard.general.string = answerURL(answer)
-                    session.showToast("链接已复制")
+                    handleCollect()
                 } label: {
-                    Label("复制链接", systemImage: "doc.on.doc")
+                    Label(collected ? "已收藏" : "收藏",
+                          systemImage: collected ? "star.fill" : "star")
+                }
+                Button {
+                    Task { await toggleVote() }
+                } label: {
+                    Label(voted ? "已赞同 \(Format.count(voteCount))"
+                                : "赞同 \(Format.count(voteCount))",
+                          systemImage: voted ? "arrowtriangle.up.fill"
+                                             : "arrowtriangle.up")
                 }
                 if let url = URL(string: answerURL(answer)) {
                     ShareLink(item: url,
