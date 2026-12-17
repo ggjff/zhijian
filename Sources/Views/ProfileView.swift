@@ -309,12 +309,9 @@ struct MeView: View {
     /// 设置开关：记录浏览历史（默认开）。
     @AppStorage(BrowseHistory.enabledKey)
     private var recordBrowseHistory = true
-    /// 设置开关：回答切换吸附时震动（默认开）。
+    /// 设置开关：回答翻页时震动（默认开）。
     @AppStorage("answerSwitchHaptic")
     private var answerSwitchHaptic = true
-    /// 回答切换方式：vertical=上下滑动吸附，horizontal=左右滑动切换。
-    @AppStorage("answerSwitchMode")
-    private var answerSwitchMode = "vertical"
     @State private var cacheSize: Int64?
     @State private var showClearCacheConfirm = false
     @State private var clearingCache = false
@@ -514,10 +511,6 @@ struct MeView: View {
                     .tint(Theme.accent)
                 Toggle("回答切换震动", isOn: $answerSwitchHaptic)
                     .tint(Theme.accent)
-                Picker("回答切换方式", selection: $answerSwitchMode) {
-                    Text("上下滑动吸附").tag("vertical")
-                    Text("左右滑动切换").tag("horizontal")
-                }
                 Picker("缓存上限", selection: $cacheLimitMB) {
                     Text("100 MB").tag(100)
                     Text("200 MB").tag(200)

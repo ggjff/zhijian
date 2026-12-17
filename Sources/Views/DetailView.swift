@@ -1,132 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// 从 background 挂的探针视图找同层 SwiftUI ScrollView 的底层
-/// UIScrollView：探针与滚动视图是兄弟节点，不在祖先链上，
-/// 要逐级祖先向下搜子树，取面积最大的滚动视图（正文主滚动）。
-func findMainScrollView(from view: UIView) -> UIScrollView? {
-    func search(_ root: UIView) -> UIScrollView? {
-        var best: UIScrollView?
-        var stack = [root]
-        while let candidate = stack.popLast() {
-            if let scrollView = candidate as? UIScrollView,
-               scrollView.frame.height > 200 {
-                if best == nil
-                    || scrollView.frame.height
-                        > (best?.frame.height ?? 0) {
-                    best = scrollView
-                }
-            }
-            stack.append(contentsOf: candidate.subviews)
-        }
-        return best
-    }
-    var current: UIView? = view.superview
-    while let ancestor = current {
-        if let found = search(ancestor) {
-            return found
-        }
-        current = ancestor.superview
-    }
-    return nil
-}
-
-/// 左右滑动切换：给底层 UIScrollView 加一个可与滚动同时识别的
-/// 横向拖动手势。SwiftUI DragGesture 在 ScrollView 上会被滚动
-/// 手势吞掉不触发，所以走 UIKit 手势。左边缘 28pt 起手不处理，
-/// 留给系统右滑返回。
-struct HorizontalSwipeView: UIViewRepresentable {
-    var enabled: Bool
-    var onSwipe: (CGFloat) -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
-        view.isUserInteractionEnabled = false
-        context.coordinator.onSwipe = onSwipe
-        context.coordinator.enabled = enabled
-        DispatchQueue.main.async {
-            context.coordinator.attach(from: view)
-        }
-        return view
-    }
-
-    func updateUIView(_ uiView: UIView, context: Context) {
-        context.coordinator.onSwipe = onSwipe
-        context.coordinator.enabled = enabled
-        DispatchQueue.main.async {
-            context.coordinator.attach(from: uiView)
-        }
-    }
-
-    final class Coordinator: NSObject,
-                             UIGestureRecognizerDelegate {
-        var onSwipe: ((CGFloat) -> Void)?
-        var enabled = false
-        private var startX: CGFloat = 0
-
-        func attach(from view: UIView) {
-            guard let scrollView = findMainScrollView(from: view)
-            else { return }
-            let exists = scrollView.gestureRecognizers?
-                .contains { $0.name == "zhijianHorizontalSwipe" }
-                ?? false
-            if !exists {
-                let pan = UIPanGestureRecognizer(
-                    target: self,
-                    action: #selector(handle(_:)))
-                pan.name = "zhijianHorizontalSwipe"
-                pan.delegate = self
-                pan.cancelsTouchesInView = false
-                scrollView.addGestureRecognizer(pan)
-            }
-        }
-
-        @objc private func handle(_ pan: UIPanGestureRecognizer) {
-            guard enabled, let view = pan.view else { return }
-            switch pan.state {
-            case .began:
-                startX = pan.location(in: view).x
-            case .ended:
-                let t = pan.translation(in: view)
-                guard startX > 28, abs(t.x) > 80,
-                      abs(t.x) > abs(t.y) * 2 else { return }
-                onSwipe?(t.x)
-            default:
-                break
-            }
-        }
-
-        func gestureRecognizer(
-            _ gestureRecognizer: UIGestureRecognizer,
-            shouldRecognizeSimultaneouslyWith other:
-                UIGestureRecognizer) -> Bool { true }
-    }
-}
-
-/// 给所在 SwiftUI ScrollView 的底层 UIScrollView 加滑动阻尼：
-/// decelerationRate 设为 .fast，甩动距离明显变短，
-/// 不会一甩滑过好几个回答、停在半截。
-struct ScrollDampingView: UIViewRepresentable {
-    var enabled = true
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
-        view.isUserInteractionEnabled = false
-        DispatchQueue.main.async { apply(from: view) }
-        return view
-    }
-
-    func updateUIView(_ uiView: UIView, context: Context) {
-        DispatchQueue.main.async { apply(from: uiView) }
-    }
-
-    private func apply(from view: UIView) {
-        findMainScrollView(from: view)?.decelerationRate =
-            enabled ? .fast : .normal
-    }
-}
-
 /// 收藏成功后的浮窗：「已收藏到「X」· 选择收藏夹」，
 /// 点按打开收藏夹选择面板，不点 3 秒自动消失（计时在调用方）。
 struct CollectPopupView: View {
@@ -282,9 +156,8 @@ struct AuthorHeader: View {
     }
 }
 
-/// 回答详情：同问题回答连续滚动（官方 App 同款），
-/// 正文滚到底「上拉查看」分隔后直接接下一个回答，无页面切换。
-/// 无内嵌评论区，段落即作者行+正文+IP/页码，拼接更简单。
+/// 回答详情：按知乎--的逻辑原生横向分页，每页一个回答、
+/// 页内独立纵向滚动，相邻页预载，左右滑翻页。
 struct AnswerDetailView: View {
     let answerID: String
     var questionTitle: String?
@@ -303,9 +176,6 @@ struct AnswerDetailView: View {
     @State private var loadedQuestionTitle: String?
     /// 标题栏折叠状态：刚进入完整显示，上滑看正文后最多两行。
     @State private var titleCollapsed = false
-    /// 边缘下滑按钮的纵向位置（0~1，可拖到屏幕边缘任意位置，记住位置）。
-    @AppStorage("nextAnswerButtonY") private var nextButtonY = 0.75
-    @State private var nextButtonDragY: CGFloat?
     /// 当前段落（滚动位置决定）的回答与互动状态，供浮动胶囊用。
     @State private var currentAnswer: Answer?
     @State private var collected = false
@@ -317,35 +187,15 @@ struct AnswerDetailView: View {
     /// 收藏浮窗显示的夹名；nil 不显示，3 秒自动消失
     @State private var collectPopupName: String?
     @State private var collectPopupTask: Task<Void, Never>?
-    /// 初始定位（scrollTo 当前段）完成前不追踪滚动位置，
-    /// 避免定位过程中误判当前回答。
-    @State private var trackingEnabled = false
-    /// prepareSequence 替换序列后需要重新定位到当前段。
-    @State private var pendingSequenceScroll = false
-    /// 正在自动整屏吸附到的段落，避免吸附动画中重复触发。
-    @State private var snappingTo: Int?
-    /// 手指是否正在拖动滚动：拖动中不吸附，松手后再判定，
-    /// 避免吸附动画和手势打架导致抖动/反复震动。
-    @State private var scrollInteracting = false
-    @State private var lastTops: [Int: CGFloat] = [:]
-    /// 开始拖动时的段落：松手时若已切段，吸附到新段顶部。
-    @State private var indexBeforeInteraction = 0
-    /// 设置开关：回答切换吸附时震动（默认开）。
+    /// 横向分页当前页 id（scrollPosition 绑定，与 index 双向同步）。
+    @State private var pageID: String?
+    /// 各页纵向滚动偏移，翻页回来时恢复标题折叠状态。
+    @State private var pageOffsets: [String: CGFloat] = [:]
+    /// 程序化定位（序列替换）时抑制一次切换震动。
+    @State private var suppressNextHaptic = false
+    /// 设置开关：回答翻页时震动（默认开）。
     @AppStorage("answerSwitchHaptic")
     private var answerSwitchHaptic = true
-    /// 回答切换方式：vertical=上下滑动吸附，horizontal=左右滑动切换。
-    @AppStorage("answerSwitchMode")
-    private var answerSwitchMode = "vertical"
-    private var verticalMode: Bool {
-        answerSwitchMode != "horizontal"
-    }
-    private var visibleSections: [(Int, String)] {
-        if verticalMode {
-            return Array(ids.enumerated())
-        }
-        guard ids.indices.contains(index) else { return [] }
-        return [(index, ids[index])]
-    }
 
     init(answerID: String, questionTitle: String? = nil,
          context: AnswerContext? = nil) {
@@ -360,12 +210,16 @@ struct AnswerDetailView: View {
                 ? context.loadedCount : context.answerIDs.count)
             _isEnd = State(initialValue: context.isEnd)
             _sequenceReady = State(initialValue: true)
+            _pageID = State(initialValue:
+                context.answerIDs[min(max(context.index, 0),
+                                      context.answerIDs.count - 1)])
         } else {
             _ids = State(initialValue: [answerID])
             _index = State(initialValue: 0)
             _offset = State(initialValue: 0)
             _isEnd = State(initialValue: false)
             _sequenceReady = State(initialValue: false)
+            _pageID = State(initialValue: answerID)
         }
         _questionID = State(initialValue: context?.questionID)
         _sortBy = State(initialValue: context?.sortBy ?? "default")
@@ -390,160 +244,76 @@ struct AnswerDetailView: View {
             header
             Divider()
             GeometryReader { geo in
-            ScrollViewReader { proxy in
             ZStack {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        // 上下模式：全部回答纵向连续排布；
-                        // 左右模式：只渲染当前回答，上下滑动
-                        // 只滚当前回答内部，左右滑动才切换。
-                        ForEach(visibleSections,
+                // 原生横向分页：每页一整屏宽，系统分页吸附、
+                // 跟手回弹；页内独立纵向滚动，长回答在自己
+                // 页里上下滚，与翻页手势天然不打架。
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 0) {
+                        ForEach(Array(ids.enumerated()),
                                 id: \.1) { i, id in
-                            // 每段至少占满一屏：「上拉查看」钉在
-                            // 段落最底部，下一段完全在折叠线以下，
-                            // 不露出作者/正文。长回答自然更高。
-                            VStack(spacing: 0) {
-                            AnswerSectionView(
-                                answerID: id,
-                                pageText: ids.count > 1
-                                    ? (total > 0
-                                        ? "\(i + 1) / \(total)"
-                                        : "第 \(i + 1) 个回答")
-                                    : nil,
-                                onLoaded: { answer in
-                                    handleLoaded(id: id,
-                                                 answer: answer)
-                                })
-                            Spacer(minLength: 0)
-                            // 左右滑动模式不显示「上拉查看」。
-                            if verticalMode,
-                               i < ids.count - 1 || !isEnd {
-                                nextDivider {
-                                    if i + 1 < ids.count {
-                                        withAnimation(.easeInOut(
-                                            duration: 0.35)) {
-                                            proxy.scrollTo(
-                                                ids[i + 1],
-                                                anchor: .top)
-                                        }
-                                        titleCollapsed = false
+                            ScrollView {
+                                VStack(spacing: 0) {
+                                    AnswerSectionView(
+                                        answerID: id,
+                                        pageText: ids.count > 1
+                                            ? (total > 0
+                                                ? "\(i + 1) / \(total)"
+                                                : "第 \(i + 1) 个回答")
+                                            : nil,
+                                        onLoaded: { answer in
+                                            handleLoaded(
+                                                id: id,
+                                                answer: answer)
+                                        })
+                                    Spacer(minLength: 0)
+                                    if isEnd,
+                                       i == ids.count - 1,
+                                       ids.count > 1 {
+                                        Text("已经是最后一个回答")
+                                            .font(.caption)
+                                            .foregroundStyle(
+                                                .secondary)
+                                            .frame(
+                                                maxWidth: .infinity)
+                                            .padding(.vertical, 24)
                                     }
                                 }
+                                .padding(.bottom, 72)
+                                .frame(minHeight: geo.size.height,
+                                       alignment: .top)
                             }
-                            }
-                            .frame(minHeight: geo.size.height,
-                                   alignment: .top)
+                            .containerRelativeFrame(.horizontal)
                             .id(id)
-                            .background(GeometryReader { g in
-                                Color.clear.preference(
-                                    key: AnswerSectionTopKey.self,
-                                    value: [i: g.frame(
-                                        in: .named("answerScroll"))
-                                        .minY])
-                            })
-                        }
-                        if verticalMode, isEnd, ids.count > 1 {
-                            Text("已经是最后一个回答")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 24)
-                        } else if !isEnd {
-                            Color.clear.frame(height: 1)
-                                .onAppear {
-                                    Task { await loadMore() }
+                            .onScrollGeometryChange(
+                                for: CGFloat.self
+                            ) { geometry in
+                                geometry.contentOffset.y
+                            } action: { _, offsetY in
+                                pageOffsets[id] = offsetY
+                                guard i == index else { return }
+                                if offsetY > 56,
+                                   !titleCollapsed {
+                                    titleCollapsed = true
+                                } else if offsetY < 6,
+                                          titleCollapsed {
+                                    titleCollapsed = false
                                 }
+                            }
                         }
                     }
+                    .scrollTargetLayout()
                 }
-                .background(ScrollDampingView(
-                    enabled: verticalMode))
-                .coordinateSpace(name: "answerScroll")
-                .onPreferenceChange(AnswerSectionTopKey.self) { tops in
-                    updateCurrent(tops: tops, proxy: proxy,
-                                  viewportHeight: geo.size.height)
-                }
-                .onScrollPhaseChange { oldPhase, newPhase in
-                    scrollInteracting = newPhase == .interacting
-                    if newPhase == .interacting,
-                       oldPhase != .interacting {
-                        indexBeforeInteraction = index
+                .scrollTargetBehavior(.paging)
+                .scrollPosition(id: $pageID, anchor: .leading)
+                .scrollIndicators(.hidden)
+                .onChange(of: pageID) { _, newID in
+                    // 翻页落定后同步当前段（浮动胶囊/历史/预载）。
+                    if let newID,
+                       let pos = ids.firstIndex(of: newID),
+                       pos != index {
+                        index = pos
                     }
-                    if verticalMode, newPhase == .idle,
-                       snappingTo == nil {
-                        // 惯性滚动停稳后兜底：当前回答顶部还没
-                        // 对齐且已占屏过半，吸附到顶部整屏显示。
-                        if let top = lastTops[index],
-                           top > 1, top < geo.size.height / 2 {
-                            snap(to: index, anchor: .top,
-                                 proxy: proxy)
-                        } else {
-                            _ = maybeSnap(
-                                tops: lastTops, proxy: proxy,
-                                viewportHeight: geo.size.height)
-                        }
-                    }
-                    if verticalMode, oldPhase == .interacting,
-                       newPhase != .interacting {
-                        // 松手这一刻判定吸附：拖动中已切段则
-                        // 吸附到新段顶部，否则看相邻段是否过半。
-                        if index != indexBeforeInteraction,
-                           snappingTo == nil,
-                           let top = lastTops[index],
-                           (top > 1
-                            && top < geo.size.height / 2)
-                            || (index < indexBeforeInteraction
-                                && (lastTops[indexBeforeInteraction]
-                                    ?? 0) > geo.size.height / 2) {
-                            snap(to: index, anchor: .top,
-                                 proxy: proxy)
-                        } else {
-                            _ = maybeSnap(
-                                tops: lastTops, proxy: proxy,
-                                viewportHeight: geo.size.height)
-                        }
-                    }
-                }
-                // 左右滑动切换回答（左右模式）：左滑下一个、
-                // 右滑上一个；左边缘起手留给系统右滑返回。
-                .background(HorizontalSwipeView(
-                    enabled: !verticalMode) { dx in
-                    if dx < 0 {
-                        if answerSwitchHaptic {
-                            UIImpactFeedbackGenerator(style: .light)
-                                .impactOccurred()
-                        }
-                        goNext(proxy: proxy)
-                    } else if index > 0 {
-                        if answerSwitchHaptic {
-                            UIImpactFeedbackGenerator(style: .light)
-                                .impactOccurred()
-                        }
-                        titleCollapsed = false
-                        index -= 1
-                    }
-                })
-                .onChange(of: index) { _, newIndex in
-                    // 左右模式切换回答后回到新回答顶部。
-                    if !verticalMode,
-                       ids.indices.contains(newIndex) {
-                        proxy.scrollTo(ids[newIndex],
-                                       anchor: .top)
-                    }
-                }
-                // 屏幕右边缘下滑按钮：点按滚到下一个回答段落，
-                // 可上下拖到边缘任意位置，位置记住。
-                // 左右滑动模式不显示下一个回答按钮。
-                if verticalMode,
-                   index < ids.count - 1 || !isEnd {
-                    nextAnswerButton(containerHeight: geo.size.height) {
-                        goNext(proxy: proxy)
-                    }
-                    .position(
-                        x: geo.size.width - 34,
-                        y: nextButtonDragY
-                            ?? (40 + CGFloat(nextButtonY)
-                                * max(0, geo.size.height - 80)))
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -565,30 +335,8 @@ struct AnswerDetailView: View {
             }
             .animation(.easeInOut(duration: 0.25),
                        value: collectPopupName)
-            .task {
-                // 初始定位到进入时的回答段（无动画），
-                // 定位完成后再开启滚动追踪。
-                if index > 0 {
-                    proxy.scrollTo(currentID, anchor: .top)
-                }
-                refreshCurrentState()
-                try? await Task.sleep(nanoseconds: 350_000_000)
-                trackingEnabled = true
-            }
             .onChange(of: ids) { _, _ in
-                if pendingSequenceScroll {
-                    pendingSequenceScroll = false
-                    trackingEnabled = false
-                    proxy.scrollTo(currentID, anchor: .top)
-                    refreshCurrentState()
-                    Task {
-                        try? await Task.sleep(
-                            nanoseconds: 350_000_000)
-                        trackingEnabled = true
-                    }
-                }
                 preloadNeighbors()
-            }
             }
             }
         }
@@ -598,10 +346,22 @@ struct AnswerDetailView: View {
         .enableInteractivePop()
         .toolbarVisibility(.hidden, for: .tabBar)
         .task {
+            refreshCurrentState()
             await prepareSequence()
             preloadNeighbors()
         }
         .onChange(of: index) { _, newIndex in
+            if suppressNextHaptic {
+                suppressNextHaptic = false
+            } else if answerSwitchHaptic {
+                UIImpactFeedbackGenerator(style: .light)
+                    .impactOccurred()
+            }
+            titleCollapsed =
+                (pageOffsets[currentID] ?? 0) > 56
+            if pageID != currentID {
+                pageID = currentID
+            }
             refreshCurrentState()
             if let answer = currentAnswer {
                 recordHistory(answer)
@@ -619,23 +379,6 @@ struct AnswerDetailView: View {
         // 赞同/收藏状态同步回缓存，滚回来不回退
         .onChange(of: voted) { _, _ in syncCacheState() }
         .onChange(of: collected) { _, _ in syncCacheState() }
-    }
-
-    /// 段落间「上拉查看」分隔（官方 App 同款），点按滚到下一段。
-    private func nextDivider(action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Text("上拉查看")
-                Image(systemName: "chevron.up")
-                    .font(.caption.weight(.semibold))
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Theme.accent)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 
     /// 自绘顶部栏：只显示问题标题（返回靠左边缘右滑），标题可多行向下展开，
@@ -664,79 +407,6 @@ struct AnswerDetailView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(.bar)
-    }
-
-    /// 按各段顶部位置判定当前回答：最后一个顶部已越过
-    /// 视口上部阈值的段落即当前段；同时驱动标题折叠。
-    /// 上滑时下一段占屏过半、或下滑时上一段占屏过半，
-    /// 自动整屏吸附到那一段，并在吸附这一刻轻震一下。
-    private func updateCurrent(tops: [Int: CGFloat],
-                               proxy: ScrollViewProxy,
-                               viewportHeight: CGFloat) {
-        guard trackingEnabled, !tops.isEmpty,
-              viewportHeight > 0 else { return }
-        lastTops = tops
-        if !scrollInteracting,
-           maybeSnap(tops: tops, proxy: proxy,
-                     viewportHeight: viewportHeight) {
-            return
-        }
-        let passed = tops.filter { $0.value <= 160 }
-        if let current = passed.keys.max(),
-           ids.indices.contains(current), current != index {
-            index = current
-        }
-        // 标题折叠：当前段已上滑一段则折叠，
-        // 回到整个列表顶部再展开（阈值拉开防跳动）。
-        if let firstTop = tops[0], firstTop >= -6 {
-            if titleCollapsed { titleCollapsed = false }
-        } else if let top = tops[index], top < -56,
-                  !titleCollapsed {
-            titleCollapsed = true
-        }
-    }
-
-    /// 相邻段占屏过半则吸附过去；返回是否触发了吸附。
-    private func maybeSnap(tops: [Int: CGFloat],
-                           proxy: ScrollViewProxy,
-                           viewportHeight: CGFloat) -> Bool {
-        guard verticalMode, trackingEnabled, snappingTo == nil,
-              viewportHeight > 0 else { return false }
-        if index + 1 < ids.count,
-           let nextTop = tops[index + 1],
-           nextTop > 1, nextTop < viewportHeight / 2 {
-            snap(to: index + 1, anchor: .top, proxy: proxy)
-            return true
-        }
-        if index > 0, let currentTop = tops[index],
-           currentTop > viewportHeight / 2,
-           currentTop < viewportHeight - 1 {
-            // 上一段顶部对齐视口顶部，从头整屏显示。
-            snap(to: index - 1, anchor: .top, proxy: proxy)
-            return true
-        }
-        return false
-    }
-
-    /// 整屏吸附到目标段：吸附开始这一刻轻震一下。
-    private func snap(to target: Int, anchor: UnitPoint,
-                      proxy: ScrollViewProxy) {
-        snappingTo = target
-        index = target
-        titleCollapsed = false
-        if answerSwitchHaptic {
-            UIImpactFeedbackGenerator(style: .light)
-                .impactOccurred()
-        }
-        withAnimation(.easeInOut(duration: 0.35)) {
-            proxy.scrollTo(ids[target], anchor: anchor)
-        }
-        Task {
-            try? await Task.sleep(nanoseconds: 500_000_000)
-            if snappingTo == target {
-                snappingTo = nil
-            }
-        }
     }
 
     /// 段落加载完成回调：问题标题/序列定位、当前段状态刷新。
@@ -788,46 +458,9 @@ struct AnswerDetailView: View {
             questionID: answer.question?.id)
     }
 
-    /// 滚到下一个回答段落；已到已加载末尾且还有更多时先加载再滚。
-    private func goNext(proxy: ScrollViewProxy) {
-        if !verticalMode {
-            // 左右模式：直接切到下一个回答并回到顶部。
-            if index < ids.count - 1 {
-                titleCollapsed = false
-                index += 1
-            } else if !isEnd {
-                Task {
-                    await loadMore()
-                    if index < ids.count - 1 {
-                        titleCollapsed = false
-                        index += 1
-                    }
-                }
-            }
-            return
-        }
-        if index < ids.count - 1 {
-            titleCollapsed = false
-            withAnimation(.easeInOut(duration: 0.35)) {
-                proxy.scrollTo(ids[index + 1], anchor: .top)
-            }
-        } else if !isEnd {
-            Task {
-                await loadMore()
-                if index < ids.count - 1 {
-                    titleCollapsed = false
-                    withAnimation(.easeInOut(duration: 0.35)) {
-                        proxy.scrollTo(ids[index + 1],
-                                       anchor: .top)
-                    }
-                }
-            }
-        }
-    }
-
-    /// 预载上/下两个回答进缓存，滚到时直接渲染不转圈。
+    /// 只预载左右相邻回答进缓存，翻过去直接渲染不转圈。
     private func preloadNeighbors() {
-        let neighbors = [index - 1, index + 1, index + 2]
+        let neighbors = [index - 1, index + 1]
             .filter { ids.indices.contains($0) }
             .map { ids[$0] }
             .filter { AnswerCache.shared.cached($0) == nil }
@@ -837,41 +470,6 @@ struct AnswerDetailView: View {
                 _ = try? await session.api.answer(id: id)
             }
         }
-    }
-
-    /// 边缘下滑按钮：点按滚到下一段，上下拖动改变位置。
-    private func nextAnswerButton(containerHeight: CGFloat,
-                                  action: @escaping () -> Void)
-        -> some View {
-        Image(systemName: "chevron.down")
-            .font(.body.weight(.semibold))
-            .foregroundStyle(.white)
-            .frame(width: 44, height: 44)
-            .background(Theme.accent.opacity(0.9), in: Circle())
-            .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
-            .contentShape(Circle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        if abs(value.translation.height) > 6 {
-                            let base = 40 + CGFloat(nextButtonY)
-                                * max(0, containerHeight - 80)
-                            nextButtonDragY = min(
-                                max(40, base + value.translation.height),
-                                max(40, containerHeight - 40))
-                        }
-                    }
-                    .onEnded { value in
-                        if abs(value.translation.height) <= 6,
-                           abs(value.translation.width) <= 6 {
-                            action()
-                        } else if let y = nextButtonDragY {
-                            let range = max(1, containerHeight - 80)
-                            nextButtonY = Double(
-                                min(max(0, (y - 40) / range), 1))
-                        }
-                        nextButtonDragY = nil
-                    })
     }
 
     /// 独立打开（信息流/搜索/主页）时拉取同问题回答序列并定位当前回答。
@@ -905,10 +503,12 @@ struct AnswerDetailView: View {
         guard !fetched.isEmpty else { return }
         offset = fetchedOffset
         isEnd = end
-        pendingSequenceScroll = true
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
+            suppressNextHaptic =
+                (fetched.firstIndex(of: answerID) ?? 0) != index
+            pageID = answerID
             if let pos = fetched.firstIndex(of: answerID) {
                 ids = fetched
                 index = pos
@@ -943,7 +543,7 @@ struct AnswerDetailView: View {
     }
 
     /// 右下角浮动胶囊：评论 + 更多菜单（赞同/收藏/复制链接/分享），
-    /// 作用于当前段落；与右边缘下滑按钮错开：贴右下角，底部留 24。
+    /// 作用于当前页回答，贴右下角，底部留 24。
     private func floatingActions(_ answer: Answer) -> some View {
         HStack(spacing: 0) {
             Button {
@@ -1089,17 +689,7 @@ struct AnswerDetailView: View {
     }
 }
 
-/// 各回答段顶部在滚动视口中的位置（段序号 -> minY），
-/// 父级据此判定当前段与标题折叠。
-private struct AnswerSectionTopKey: PreferenceKey {
-    static var defaultValue: [Int: CGFloat] = [:]
-    static func reduce(value: inout [Int: CGFloat],
-                       nextValue: () -> [Int: CGFloat]) {
-        value.merge(nextValue()) { _, new in new }
-    }
-}
-
-/// 连续滚动中的单个回答段落：作者行+正文+IP/页码，
+/// 分页中的单个回答页：作者行+正文+IP/页码，
 /// 数据走 AnswerCache（预载命中直接渲染，无转圈）。
 struct AnswerSectionView: View {
     let answerID: String
