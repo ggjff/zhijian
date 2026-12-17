@@ -178,8 +178,6 @@ struct AnswerContext: Hashable {
 }
 
 extension View {
-    /// 液态玻璃胶囊（iOS 26+，新 SDK 编译）；低版本回退底色。
-    @ViewBuilder
     /// 液态玻璃圆形（iOS 26+）；低版本回退底色。
     @ViewBuilder
     func glassCircle() -> some View {
@@ -190,6 +188,8 @@ extension View {
         }
     }
 
+    /// 液态玻璃胶囊（iOS 26+，新 SDK 编译）；低版本回退底色。
+    @ViewBuilder
     func glassCapsule() -> some View {
         if #available(iOS 26.0, *) {
             self.glassEffect(.regular.interactive(), in: Capsule())
