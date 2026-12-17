@@ -85,12 +85,13 @@ extension APIClient {
         var nextURL = (paging?.next.isEmpty == false)
             ? paging?.next : nil
         var isEnd = paging?.isEnd ?? true
-        // App 动态接口偶尔不给 paging.next：按 offset 自行续页，
+        // Web 动态接口 paging.next 不前进：按 offset 自行续页，
         // 直到返回空页为止，避免关注页停在最近几条。
-        if tab == .following, nextURL == nil,
-           resp.data.count >= 10 {
+        if tab == .following, resp.data.count >= 10 {
             let offset = rankOffset + resp.data.count
-            nextURL = Self.appMomentsURL(offset: offset)
+            nextURL = ZhihuURL.make(
+                ZhihuURL.web, "/api/v3/moments",
+                [("limit", "20"), ("offset", String(offset))])
                 .absoluteString
             isEnd = false
         }
@@ -104,7 +105,15 @@ extension APIClient {
         if let nextURL, let url = URL(string: nextURL), APIClient.isAllowed(url) {
             let headers = Self.appHeaders(for: url)
             let data = try await getData(url, extraHeaders: headers)
-            return try feedPage(from: data, rankOffset: rankOffset, tab: tab)
+            // offset 分页的下一页 offset 从 URL 里读，
+            // 否则 rankOffset 恒 0 会反复拉同一页。
+            let urlOffset = URLComponents(url: url,
+                                          resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "offset" }?
+                .value.flatMap(Int.init)
+            return try feedPage(from: data,
+                                rankOffset: urlOffset ?? rankOffset,
+                                tab: tab)
         }
         switch tab {
         case .recommend:
@@ -132,8 +141,13 @@ extension APIClient {
                     rankOffset: 0, tab: .hot)
             }
         case .following:
-            // Web /api/v3/moments 只回最近一窗动态且分页不前进，
-            // 关注页改走 App moments_v3 timeline（分页走 paging.next）。
+            if await isLoggedIn {
+                let url = ZhihuURL.make(ZhihuURL.web, "/api/v3/moments",
+                                        [("limit", "20"),
+                                         ("offset", "0")])
+                return try feedPage(from: try await getData(url),
+                                    rankOffset: 0, tab: .following)
+            }
             let url = Self.appMomentsURL()
             let data = try await getData(url, extraHeaders: Self.appHeaders(for: url))
             return try feedPage(from: data, rankOffset: 0, tab: .following)
