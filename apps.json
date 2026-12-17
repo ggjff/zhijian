@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "122",
+      "buildVersion": "125",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.50/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.50",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.53/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.53",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1415904,
-      "version": "1.0.50",
-      "versionDate": "2026-12-17T10:00:35Z",
+      "size": 1420124,
+      "version": "1.0.53",
+      "versionDate": "2026-12-17T10:40:12Z",
       "versions": [
+        {
+          "version": "1.0.53",
+          "buildVersion": "125",
+          "date": "2026-12-17T10:40:12Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.53/Zhijian.ipa",
+          "size": 1420124,
+          "localizedDescription": "- 返回按钮拖动松手不再误触发返回，只有点击才返回\n- 我的页去掉卡片改空白底分割线，banner 占满屏宽顶到顶部\n- 首页信息流分割线改实线\n- 外观设置改「卡片视图」开关控制首页/我的页样式\n- 回答页长标题上滑展开、下滑折叠"
+        },
         {
           "version": "1.0.50",
           "buildVersion": "122",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.15/Zhijian.ipa",
           "size": 1402573,
           "localizedDescription": "- 修复左右滑动切换不生效：改用可与滚动同时识别的横向手势\n- 左右滑动模式下不显示右边缘「下一个回答」按钮与段落间「上拉查看」"
-        },
-        {
-          "version": "1.0.13",
-          "buildVersion": "85",
-          "date": "2026-12-16T06:23:54Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.13/Zhijian.ipa",
-          "size": 1400101,
-          "localizedDescription": "- 回答页加滑动阻尼：甩动距离变短，不再一甩滑过好几个回答；惯性停稳后当前回答占屏过半自动吸附到顶部\n- 「关于」新增原则：只看不发、简洁优先\n- 回答切换方式二选一（我的→设置）：上下滑动吸附（带阻尼）或左右滑动切换（左滑下一个、右滑上一个，切换时轻震，左边缘起手仍是右滑返回）"
         }
       ]
     }
