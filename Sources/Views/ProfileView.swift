@@ -312,6 +312,9 @@ struct MeView: View {
     /// 设置开关：回答翻页时震动（默认开）。
     @AppStorage("answerSwitchHaptic")
     private var answerSwitchHaptic = true
+    /// 设置开关：处理 zhihu:// 跳转（默认开）。
+    @AppStorage("handleZhihuScheme")
+    private var handleZhihuScheme = true
     @State private var cacheSize: Int64?
     @State private var showClearCacheConfirm = false
     @State private var clearingCache = false
@@ -511,6 +514,14 @@ struct MeView: View {
                     .tint(Theme.accent)
                 Toggle("回答切换震动", isOn: $answerSwitchHaptic)
                     .tint(Theme.accent)
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("zhihu:// 跳转到知简",
+                           isOn: $handleZhihuScheme)
+                        .tint(Theme.accent)
+                    Text("知简认领了 zhihu:// 协议：手机没装知乎官方 App 时，其他 App/网页里的 zhihu:// 跳转会打开知简。装了官方 App 时由系统决定打开哪个，知简无法保证。关闭后，跳到知简的 zhihu:// 链接将不处理。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Picker("缓存上限", selection: $cacheLimitMB) {
                     Text("100 MB").tag(100)
                     Text("200 MB").tag(200)
