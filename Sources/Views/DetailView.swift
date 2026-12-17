@@ -78,11 +78,6 @@ struct AuthorHeader: View {
     /// 回答页作者栏右侧显示关注/取关按钮（文章/想法不显示）。
     var showFollowButton = false
     @Environment(\.pushRoute) private var push
-    @Environment(\.dismiss) private var dismiss
-    /// 浮动返回按钮位置（可拖动，贴边吸附，记住位置）。
-    @AppStorage("backButtonX") private var backButtonX = -1.0
-    @AppStorage("backButtonY") private var backButtonY = -1.0
-    @State private var backButtonDrag: CGSize = .zero
     @Environment(SessionStore.self) private var session
     @State private var following = false
     @State private var followBusy = false
@@ -206,6 +201,11 @@ struct AnswerDetailView: View {
     /// 设置开关：回答翻页时震动（默认开）。
     @AppStorage("answerSwitchHaptic")
     private var answerSwitchHaptic = true
+    @Environment(\.dismiss) private var dismiss
+    /// 浮动返回按钮位置（可拖动，贴边吸附，记住位置）。
+    @AppStorage("backButtonX") private var backButtonX = -1.0
+    @AppStorage("backButtonY") private var backButtonY = -1.0
+    @State private var backButtonDrag: CGSize = .zero
 
     init(answerID: String, questionTitle: String? = nil,
          context: AnswerContext? = nil) {
