@@ -108,9 +108,12 @@ struct HomeView: View {
                             }
                         }
                 }
-                if state.loading && !state.cards.isEmpty {
+                if !state.isEnd && !state.cards.isEmpty {
                     LoadMoreFooter()
                         .listRowBackground(Color.clear)
+                        .onAppear {
+                            Task { await loadMore(tab) }
+                        }
                 }
             }
             .listStyle(.plain)
@@ -178,7 +181,7 @@ struct HomeView: View {
             // 短到滑不动、更早的内容出不来
             var extraPages = 0
             while s.cards.count < 12, !s.isEnd,
-                  let next = s.nextURL, extraPages < 4 {
+                  let next = s.nextURL, extraPages < 12 {
                 extraPages += 1
                 let more = try await session.api.feed(
                     tab: t, nextURL: next, rankOffset: s.cards.count)
@@ -219,7 +222,7 @@ struct HomeView: View {
             // 本页新增太少（被过滤/重复）就再续拉几页
             var extraPages = 0
             while s.cards.count - before < 8, !s.isEnd,
-                  let next = s.nextURL, extraPages < 4 {
+                  let next = s.nextURL, extraPages < 12 {
                 extraPages += 1
                 page = try await session.api.feed(
                     tab: t, nextURL: next, rankOffset: s.cards.count)

@@ -373,3 +373,89 @@ struct CommentContentView: View {
         .buttonStyle(.borderless)
     }
 }
+
+/// 正文下方内嵌评论：不用 List（嵌在页面纵向滚动里），
+/// 只在成为当前页且滚到附近时才加载，往下滚分页。
+struct InlineCommentsView: View {
+    let resource: APIClient.CommentResource
+    let resourceID: String
+    var totalCount: Int = 0
+    @Environment(SessionStore.self) private var session
+    @State private var comments: [Comment] = []
+    @State private var nextOffset: String? = ""
+    @State private var isEnd = false
+    @State private var loading = false
+    @State private var started = false
+    @State private var error: String?
+    @State private var total = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Divider()
+            Text(total > 0 ? "评论 \(Format.count(total))"
+                 : (totalCount > 0
+                    ? "评论 \(Format.count(totalCount))" : "评论"))
+                .font(.headline)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            if comments.isEmpty && loading {
+                LoadingView()
+            } else if comments.isEmpty, let error {
+                ErrorView(message: error) {
+                    Task { await load(first: true) }
+                }
+            } else if comments.isEmpty && started {
+                EmptyStateView(text: "暂无评论")
+            } else {
+                ForEach(comments) { comment in
+                    CommentRow(comment: comment)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 6)
+                    Divider().padding(.leading, 16)
+                        .onAppear {
+                            if comment.id == comments.last?.id {
+                                Task { await load(first: false) }
+                            }
+                        }
+                }
+                if loading {
+                    LoadMoreFooter()
+                }
+            }
+        }
+        .onAppear {
+            guard !started else { return }
+            started = true
+            Task { await load(first: true) }
+        }
+    }
+
+    private func load(first: Bool) async {
+        guard !loading else { return }
+        if !first, isEnd || nextOffset == nil { return }
+        loading = true
+        defer { loading = false }
+        do {
+            let page = try await session.api.rootComments(
+                resource: resource, id: resourceID,
+                offset: first ? "" : (nextOffset ?? ""))
+            if first {
+                comments = page.comments
+            } else {
+                let known = Set(comments.map(\.id))
+                comments += page.comments.filter {
+                    !known.contains($0.id)
+                }
+            }
+            nextOffset = page.nextOffset
+            isEnd = page.isEnd
+            if page.total > 0 { total = page.total }
+            error = nil
+        } catch {
+            if comments.isEmpty {
+                self.error = (error as? APIError)?.errorDescription
+                    ?? error.localizedDescription
+            }
+        }
+    }
+}

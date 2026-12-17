@@ -193,6 +193,11 @@ struct AnswerDetailView: View {
     @State private var pageOffsets: [String: CGFloat] = [:]
     /// 程序化定位（序列替换）时抑制一次切换震动。
     @State private var suppressNextHaptic = false
+    /// 浮动胶囊评论按钮：递增触发当前页滚到评论区。
+    @State private var commentsScrollTrigger = 0
+    /// 已成为当前页过的回答：评论区保留不卸载，
+    /// 翻回去不重拉评论、页高不塌；相邻预载页不在此列。
+    @State private var visitedIDs: Set<String> = []
     /// 设置开关：回答翻页时震动（默认开）。
     @AppStorage("answerSwitchHaptic")
     private var answerSwitchHaptic = true
@@ -213,6 +218,10 @@ struct AnswerDetailView: View {
             _pageID = State(initialValue:
                 context.answerIDs[min(max(context.index, 0),
                                       context.answerIDs.count - 1)])
+            _visitedIDs = State(initialValue: [
+                context.answerIDs[min(max(context.index, 0),
+                                      context.answerIDs.count - 1)]
+            ])
         } else {
             _ids = State(initialValue: [answerID])
             _index = State(initialValue: 0)
@@ -220,6 +229,7 @@ struct AnswerDetailView: View {
             _isEnd = State(initialValue: false)
             _sequenceReady = State(initialValue: false)
             _pageID = State(initialValue: answerID)
+            _visitedIDs = State(initialValue: [answerID])
         }
         _questionID = State(initialValue: context?.questionID)
         _sortBy = State(initialValue: context?.sortBy ?? "default")
@@ -252,8 +262,9 @@ struct AnswerDetailView: View {
                     LazyHStack(spacing: 0) {
                         ForEach(Array(ids.enumerated()),
                                 id: \.1) { i, id in
+                            ScrollViewReader { proxy in
                             ScrollView {
-                                VStack(spacing: 0) {
+                                LazyVStack(spacing: 0) {
                                     AnswerSectionView(
                                         answerID: id,
                                         pageText: ids.count > 1
@@ -267,6 +278,20 @@ struct AnswerDetailView: View {
                                                 answer: answer)
                                         })
                                     Spacer(minLength: 0)
+                                    // 评论接在正文下面：成为当前页
+                                    // 后插入并保留，相邻预载页不拉，
+                                    // 翻回去不重拉、页高不塌。
+                                    if visitedIDs.contains(id) {
+                                        InlineCommentsView(
+                                            resource: .answers,
+                                            resourceID: id,
+                                            totalCount:
+                                                currentAnswer?.id == id
+                                                ? currentAnswer?
+                                                    .commentCount ?? 0
+                                                : 0)
+                                        .id("comments-\(id)")
+                                    }
                                     if isEnd,
                                        i == ids.count - 1,
                                        ids.count > 1 {
@@ -300,6 +325,16 @@ struct AnswerDetailView: View {
                                     titleCollapsed = false
                                 }
                             }
+                            .onChange(of: commentsScrollTrigger) {
+                                _, _ in
+                                guard i == index else { return }
+                                withAnimation {
+                                    proxy.scrollTo(
+                                        "comments-\(id)",
+                                        anchor: .top)
+                                }
+                            }
+                            }
                         }
                     }
                     .scrollTargetLayout()
@@ -307,12 +342,17 @@ struct AnswerDetailView: View {
                 .scrollTargetBehavior(.paging)
                 .scrollPosition(id: $pageID, anchor: .leading)
                 .scrollIndicators(.hidden)
+                // 左边缘 28pt 内的右滑留给系统返回，
+                // 分页滚动不抢这个区域的触摸。
+                .background(EdgePopPriorityView()
+                    .frame(width: 0, height: 0))
                 .onChange(of: pageID) { _, newID in
                     // 翻页落定后同步当前段（浮动胶囊/历史/预载）。
                     if let newID,
                        let pos = ids.firstIndex(of: newID),
                        pos != index {
                         index = pos
+                        visitedIDs.insert(newID)
                     }
                 }
             }
@@ -547,8 +587,7 @@ struct AnswerDetailView: View {
     private func floatingActions(_ answer: Answer) -> some View {
         HStack(spacing: 0) {
             Button {
-                push(.comments(resource: "answers", id: currentID,
-                               count: answer.commentCount))
+                commentsScrollTrigger += 1
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "text.bubble")
@@ -721,10 +760,16 @@ struct AnswerSectionView: View {
                     // IP 属地行：页码小字紧跟在属地右边；
                     // 无属地时页码单独占该行，保持布局稳定
                     if (answer.ipInfo?.isEmpty == false)
+                        || answer.updatedTime > 0
                         || pageText != nil {
                         HStack(spacing: 8) {
                             if let ip = answer.ipInfo, !ip.isEmpty {
                                 Text(ip)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            if answer.updatedTime > 0 {
+                                Text("编辑于 \(Format.date(answer.updatedTime))")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -1244,5 +1289,101 @@ struct AnswerRow: View {
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+}
+
+/// 横向分页时把左边缘触摸让给系统右滑返回：
+/// 找到分页 UIScrollView，给它的 pan 手势设 delegate，
+/// 起点在左边缘 28pt 内的触摸不接收，interactivePop
+/// 才能开始；其余区域照常翻页。
+struct EdgePopPriorityView: UIViewRepresentable {
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        weak var scrollView: UIScrollView?
+        weak var originalDelegate: UIGestureRecognizerDelegate?
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldReceive touch: UITouch) -> Bool {
+            // 原 delegate 的判断也要算，不能只看边缘。
+            if let originalDelegate,
+               originalDelegate !== self,
+               !(originalDelegate.gestureRecognizer?(
+                   gestureRecognizer, shouldReceive: touch) ?? true) {
+                return false
+            }
+            guard let window = touch.window else { return true }
+            let x = touch.location(in: window).x
+            return x > 28
+        }
+
+        // pan 的原 delegate 多半管着嵌套滚动的方向仲裁，
+        // 直接替换会把它丢掉；除 shouldReceive 外的
+        // delegate 方法全部转发回原 delegate。
+        override func responds(to aSelector: Selector!) -> Bool {
+            if super.responds(to: aSelector) { return true }
+            return originalDelegate?.responds(to: aSelector) ?? false
+        }
+
+        override func forwardingTarget(
+            for aSelector: Selector!) -> Any? {
+            originalDelegate
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        DispatchQueue.main.async {
+            guard let scrollView = Self.findPagingScrollView(from: view)
+            else { return }
+            let coordinator = context.coordinator
+            let pan = scrollView.panGestureRecognizer
+            if pan.delegate !== coordinator {
+                coordinator.originalDelegate = pan.delegate
+                coordinator.scrollView = scrollView
+                pan.delegate = coordinator
+            }
+        }
+    }
+
+    static func dismantleUIView(_ view: UIView,
+                                coordinator: Coordinator) {
+        guard let pan = coordinator.scrollView?.panGestureRecognizer,
+              pan.delegate === coordinator else { return }
+        pan.delegate = coordinator.originalDelegate
+    }
+
+    /// 探针是 ScrollView 的兄弟节点：爬祖先、BFS 子树，
+    /// 取横向可滚（contentSize 宽 > 框宽）的最大 UIScrollView。
+    private static func findPagingScrollView(
+        from view: UIView) -> UIScrollView? {
+        var ancestor: UIView? = view.superview
+        while let current = ancestor {
+            var queue = [current]
+            var best: UIScrollView?
+            while !queue.isEmpty {
+                let node = queue.removeFirst()
+                if let scroll = node as? UIScrollView,
+                   scroll.bounds.width > 200,
+                   scroll.contentSize.width
+                       > scroll.bounds.width + 1 {
+                    if best == nil
+                        || scroll.bounds.height
+                            > (best?.bounds.height ?? 0) {
+                        best = scroll
+                    }
+                }
+                queue.append(contentsOf: node.subviews)
+            }
+            if let best { return best }
+            ancestor = current.superview
+        }
+        return nil
     }
 }

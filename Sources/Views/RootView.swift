@@ -17,12 +17,19 @@ struct RootView: View {
     var body: some View {
         @Bindable var session = session
         TabView(selection: $selectedTab) {
-            TabStack { HomeView() }
+            TabStack(tag: 0, selectedTab: $selectedTab) { HomeView() }
                 .tabItem { Label("首页", systemImage: "house") }
                 .tag(0)
-            TabStack { MeView() }
+            TabStack(tag: 1, selectedTab: $selectedTab) { MeView() }
                 .tabItem { Label("我的", systemImage: "person") }
                 .tag(1)
+        }
+        .onOpenURL { url in
+            // zhijian:// 外部跳转（Surge 改写知乎链接等）
+            if let route = ZhihuLink.route(for: url) {
+                NotificationCenter.default.post(
+                    name: .zhijianOpenRoute, object: route)
+            }
         }
         .sheet(isPresented: $session.showLogin) {
             LoginView()
@@ -63,8 +70,15 @@ private struct VerificationItem: Identifiable {
     var id: String { url.absoluteString }
 }
 
+extension Notification.Name {
+    static let zhijianOpenRoute =
+        Notification.Name("zhijianOpenRoute")
+}
+
 /// 每个 Tab 独立导航栈，统一注册 Route 目的地。
 struct TabStack<Content: View>: View {
+    var tag: Int = 0
+    @Binding var selectedTab: Int
     @ViewBuilder var content: () -> Content
     @State private var path: [Route] = []
 
@@ -76,6 +90,12 @@ struct TabStack<Content: View>: View {
                 }
         }
         .environment(\.pushRoute) { route in
+            path.append(route)
+        }
+        .onReceive(NotificationCenter.default.publisher(
+            for: .zhijianOpenRoute)) { note in
+            guard selectedTab == tag,
+                  let route = note.object as? Route else { return }
             path.append(route)
         }
     }
