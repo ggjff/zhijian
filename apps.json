@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "94",
+      "buildVersion": "99",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.22/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.22",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.27/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.27",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1384013,
-      "version": "1.0.22",
-      "versionDate": "2026-12-17T02:14:23Z",
+      "size": 1407697,
+      "version": "1.0.27",
+      "versionDate": "2026-12-17T06:41:21Z",
       "versions": [
+        {
+          "version": "1.0.27",
+          "buildVersion": "99",
+          "date": "2026-12-17T06:41:21Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.27/Zhijian.ipa",
+          "size": 1407697,
+          "localizedDescription": "- 回答页左边缘右滑恢复系统返回，正文其余区域右滑仍是上一个回答\n- 评论改为接在回答正文下面，滚下去看；浮动胶囊评论按钮滚到评论区\n- 回答页 IP 属地后面加上编辑日期\n- 修复关注页只能看到最近动态：分页续拉页数放宽，底部常驻加载触发，更早的动态能继续往下滑\n- 支持 zhijian:// 外部跳转协议，并内置 Safari 扩展：知乎页面右下角浮动按钮一键跳知简（设置→Safari→扩展里开启）；扩展多占一个 App ID，免费自签 7 天 10 个上限需留意，证书签无此限制"
+        },
         {
           "version": "1.0.22",
           "buildVersion": "94",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.1/Zhijian.ipa",
           "size": 1341593,
           "localizedDescription": "- 修复想法与正文内嵌视频不显示：想法详情、回答/文章正文里的视频显示封面与播放入口，点击进视频页；信息流/收藏卡片加播放标识\n- 全面排查内容被丢弃：搜索结果补回视频/话题/专栏，信息流与收藏的未知类型（专栏/课程等）降级为可点卡片不再整条消失，正文表格/视频标签/多图/引用与列表内图片不再丢，想法其他段落（链接/话题等）正常显示，通知/历史打开想法自动拉正文，个人页新增想法 tab，问题页显示话题\n- GIF 动图播放：正文、想法与评论里的 GIF 自动循环播放，点开全屏也可播；设置「视频与 GIF」可关闭自动播放（关后显示静态首帧）"
-        },
-        {
-          "version": "1.0.0",
-          "buildVersion": "72",
-          "date": "2026-12-16T01:43:58Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.0/Zhijian.ipa",
-          "size": 1274205,
-          "localizedDescription": "- 正式版 1.0 发布\n- 新增视频播放：信息流/搜索/收藏里的视频可直接播放；设置里可选择默认清晰度与是否自动播放，播放页也可临时切换清晰度\n- 适配液态玻璃（iOS 26+），使用新 SDK 编译，最低仍支持 iOS 18.4\n- 修复关注列表只显示两条：过滤只作用于推荐流，关注流不再过滤；信息流一页内容太少时自动续拉下一页"
         }
       ]
     }
