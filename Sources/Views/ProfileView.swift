@@ -425,6 +425,7 @@ struct MeView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "star")
                                 .foregroundStyle(Color.orange)
+                                .frame(width: 24)
                             Text("我的收藏夹")
                                 .foregroundStyle(.primary)
                             Spacer()
@@ -466,29 +467,13 @@ struct MeView: View {
             Section("设置") {
                 NavigationLink {
                     GeneralSettingsView()
-                } label: { Label("通用", systemImage: "gearshape") }
+                } label: { settingsRow("通用", icon: "gearshape") }
                 NavigationLink {
                     AppearanceSettingsView()
-                } label: { Label("外观", systemImage: "paintpalette") }
+                } label: { settingsRow("外观", icon: "paintpalette") }
                 NavigationLink {
-                    FilterSettingsView()
-                } label: { Label("过滤与推荐", systemImage: "line.3.horizontal.decrease.circle") }
-                NavigationLink {
-                    VideoSettingsView()
-                } label: { Label("视频与 GIF", systemImage: "play.rectangle") }
-                NavigationLink {
-                    CollectionSettingsView()
-                } label: { Label("收藏", systemImage: "star") }
-                NavigationLink {
-                    StorageSettingsView()
-                } label: { Label("存储", systemImage: "internaldrive") }
-            }
-            Section {
-                NavigationLink {
-                    AboutView()
-                } label: {
-                    Label("关于", systemImage: "info.circle")
-                }
+                    ContentSettingsView()
+                } label: { settingsRow("内容", icon: "doc.text") }
             }
             // 退出登录放最下边，避免在收藏夹附近误触
             if session.isLoggedIn {
@@ -496,8 +481,8 @@ struct MeView: View {
                     Button(role: .destructive) {
                         showLogoutConfirm = true
                     } label: {
-                        Label("退出登录",
-                              systemImage: "rectangle.portrait.and.arrow.right")
+                        settingsRow("退出登录",
+                                    icon: "rectangle.portrait.and.arrow.right")
                     }
                 }
             }
@@ -538,6 +523,17 @@ struct MeView: View {
         }
     }
 
+    func settingsRow(_ title: String,
+                             icon: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .foregroundStyle(Theme.accent)
+                .frame(width: 24)
+            Text(title)
+                .foregroundStyle(.primary)
+        }
+    }
+
     private var notificationRow: some View {
         Button {
             if session.requireLogin() {
@@ -547,6 +543,7 @@ struct MeView: View {
             HStack(spacing: 12) {
                 Image(systemName: "bell")
                     .foregroundStyle(Theme.accent)
+                    .frame(width: 24)
                 Text("通知")
                     .foregroundStyle(.primary)
                 Spacer()
@@ -575,6 +572,7 @@ struct MeView: View {
             HStack(spacing: 12) {
                 Image(systemName: "clock.arrow.circlepath")
                     .foregroundStyle(Theme.accent)
+                    .frame(width: 24)
                 Text("浏览历史")
                     .foregroundStyle(.primary)
                 Spacer()
@@ -670,7 +668,7 @@ struct FilterSettingsView: View {
     private var longPressUninterested = true
 
     var body: some View {
-        List {
+        Group {
                 filterToggle("知乎盐选付费内容", icon: "diamond",
                              isOn: $blockPaid)
                 filterToggle("知乎广告平台推广", icon: "megaphone",
@@ -702,9 +700,6 @@ struct FilterSettingsView: View {
                              isOn: $longPressUninterested)
                 Text("开启后长按信息流卡片可标记不感兴趣，减少相似推荐。")
         }
-        .modifier(ProfileListStyle())
-        .navigationTitle("过滤与推荐")
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func filterToggle(_ title: String, icon: String,
@@ -794,7 +789,7 @@ struct VideoSettingsView: View {
     private var gifAutoplay = true
 
     var body: some View {
-        List {
+        Group {
                 Picker("默认清晰度", selection: $quality) {
                     Text("1080p").tag("fhd")
                     Text("720p").tag("hd")
@@ -808,10 +803,6 @@ struct VideoSettingsView: View {
                     .tint(Theme.accent)
             Text("正文、想法与评论里的 GIF 动图自动循环播放；关闭后只显示静态首帧。")
         }
-        .modifier(ProfileListStyle())
-        .navigationTitle("视频与 GIF")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.hidden, for: .tabBar)
     }
 }
 
@@ -854,12 +845,6 @@ private struct GeneralSettingsView: View {
 
     var body: some View {
         List {
-                Toggle("记录浏览历史", isOn: $recordBrowseHistory)
-                    .tint(Theme.accent)
-                Toggle("显示热榜", isOn: $showHotList)
-                    .tint(Theme.accent)
-                Toggle("显示搜索历史", isOn: $showSearchHistory)
-                    .tint(Theme.accent)
                 Toggle("回答切换震动", isOn: $answerSwitchHaptic)
                     .tint(Theme.accent)
             
@@ -867,6 +852,12 @@ private struct GeneralSettingsView: View {
                        isOn: $handleZhihuScheme)
                     .tint(Theme.accent)
             Text("知简认领了 zhihu:// 协议：手机没装知乎官方 App 时，其他 App/网页里的 zhihu:// 跳转会打开知简。装了官方 App 时由系统决定打开哪个，知简无法保证。关闭后，跳到知简的 zhihu:// 链接将不处理。")
+            NavigationLink {
+                StorageSettingsView()
+            } label: { settingsRowView("存储", icon: "internaldrive") }
+            NavigationLink {
+                AboutView()
+            } label: { settingsRowView("关于", icon: "info.circle") }
         }
         .modifier(ProfileListStyle())
         .navigationTitle("通用")
@@ -998,5 +989,41 @@ private struct StorageSettingsView: View {
             }
             Button("取消", role: .cancel) {}
         }
+    }
+}
+
+
+/// 设置二级菜单：内容（过滤与推荐 + 视频与 GIF 合并）。
+private struct ContentSettingsView: View {
+    @AppStorage("showSearchHistory") private var showSearchHistory = true
+    @AppStorage("showHotList") private var showHotList = true
+    @AppStorage(BrowseHistory.enabledKey)
+    private var recordBrowseHistory = true
+
+    var body: some View {
+        List {
+            Toggle("记录浏览历史", isOn: $recordBrowseHistory)
+                .tint(Theme.accent)
+            Toggle("显示热榜", isOn: $showHotList)
+                .tint(Theme.accent)
+            Toggle("显示搜索历史", isOn: $showSearchHistory)
+                .tint(Theme.accent)
+            FilterSettingsView()
+            VideoSettingsView()
+        }
+        .modifier(ProfileListStyle())
+        .navigationTitle("内容")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+
+func settingsRowView(_ title: String, icon: String) -> some View {
+    HStack(spacing: 12) {
+        Image(systemName: icon)
+            .foregroundStyle(Theme.accent)
+            .frame(width: 24)
+        Text(title)
+            .foregroundStyle(.primary)
     }
 }

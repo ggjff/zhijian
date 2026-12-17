@@ -271,7 +271,7 @@ struct AnswerDetailView: View {
                                 id: \.1) { i, id in
                             ScrollViewReader { proxy in
                             ScrollView {
-                                LazyVStack(spacing: 0) {
+                                VStack(spacing: 0) {
                                     AnswerSectionView(
                                         answerID: id,
                                         pageText: ids.count > 1
@@ -342,6 +342,15 @@ struct AnswerDetailView: View {
                                     proxy.scrollTo(
                                         "comments-\(id)",
                                         anchor: .top)
+                                }
+                                // 布局落定后再校准一次到评论开头
+                                DispatchQueue.main.asyncAfter(
+                                    deadline: .now() + 0.35) {
+                                    withAnimation {
+                                        proxy.scrollTo(
+                                            "comments-\(id)",
+                                            anchor: .top)
+                                    }
                                 }
                             }
                             }
