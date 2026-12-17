@@ -91,7 +91,7 @@ extension APIClient {
             let offset = rankOffset + resp.data.count
             nextURL = ZhihuURL.make(
                 ZhihuURL.web, "/api/v3/moments",
-                [("limit", "20"), ("offset", String(offset))])
+                [("limit", "50"), ("offset", String(offset))])
                 .absoluteString
             isEnd = false
         }
@@ -143,7 +143,7 @@ extension APIClient {
         case .following:
             if await isLoggedIn {
                 let url = ZhihuURL.make(ZhihuURL.web, "/api/v3/moments",
-                                        [("limit", "20"),
+                                        [("limit", "50"),
                                          ("offset", "0")])
                 return try feedPage(from: try await getData(url),
                                     rankOffset: 0, tab: .following)
