@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "129",
+      "buildVersion": "131",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.57/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.57",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.59/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.59",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1423604,
-      "version": "1.0.57",
-      "versionDate": "2026-12-17T11:33:44Z",
+      "size": 1437234,
+      "version": "1.0.59",
+      "versionDate": "2026-12-17T15:01:38Z",
       "versions": [
+        {
+          "version": "1.0.59",
+          "buildVersion": "131",
+          "date": "2026-12-17T15:01:38Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.59/Zhijian.ipa",
+          "size": 1437234,
+          "localizedDescription": "- 默认收藏夹选择移到「我的收藏夹」页面顶部（设置里不再单设收藏入口）\n- 设置「通用」里存储与关于直接展开，不再套一层页面\n- 卡片视图开启时评论也改卡片（评论页与正文下方内嵌评论）\n- 卡片视图开启时设置页与「我的」页每行单独成卡，不再整组卡片加实线分割"
+        },
         {
           "version": "1.0.57",
           "buildVersion": "129",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.22/Zhijian.ipa",
           "size": 1384013,
           "localizedDescription": "- 回答切换改为原生横向分页：左右滑翻页、每页独立上下滚动、相邻回答预载；移除上下吸附和切换方式设置"
-        },
-        {
-          "version": "1.0.20",
-          "buildVersion": "92",
-          "date": "2026-12-16T07:29:08Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.20/Zhijian.ipa",
-          "size": 1408274,
-          "localizedDescription": "- 视频全屏按钮恢复，改放顶部中间，不与系统播放器左上投屏、右上静音、右下倍速重合\n- 修复已收藏内容收藏按钮显示空心：向收藏夹接口核实收藏状态"
         }
       ]
     }
