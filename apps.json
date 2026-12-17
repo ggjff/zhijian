@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "131",
+      "buildVersion": "133",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.59/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.59",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.61/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.61",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1437234,
-      "version": "1.0.59",
-      "versionDate": "2026-12-17T15:01:38Z",
+      "size": 1453055,
+      "version": "1.0.61",
+      "versionDate": "2026-12-17T15:30:25Z",
       "versions": [
+        {
+          "version": "1.0.61",
+          "buildVersion": "133",
+          "date": "2026-12-17T15:30:25Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.61/Zhijian.ipa",
+          "size": 1453055,
+          "localizedDescription": "- 「我的」页与设置页相似选项归为一个卡片（长按不感兴趣与记录/显示一组），注释作组尾注\n- 内容页过滤开关去掉图标，与其它设置统一\n- 外观里正文字号预览改与其它注释同格式，不再单独成卡\n- 新增浮窗：回答页右下角胶囊「更多」里加入浮窗暂存，全局浮窗按钮（带数量角标、可拖动）点开列表重看，支持清空/删除，重启保留"
+        },
         {
           "version": "1.0.59",
           "buildVersion": "131",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.27/Zhijian.ipa",
           "size": 1407697,
           "localizedDescription": "- 回答页左边缘右滑恢复系统返回，正文其余区域右滑仍是上一个回答\n- 评论改为接在回答正文下面，滚下去看；浮动胶囊评论按钮滚到评论区\n- 回答页 IP 属地后面加上编辑日期\n- 修复关注页只能看到最近动态：分页续拉页数放宽，底部常驻加载触发，更早的动态能继续往下滑\n- 支持 zhijian:// 外部跳转协议，并内置 Safari 扩展：知乎页面右下角浮动按钮一键跳知简（设置→Safari→扩展里开启）；扩展多占一个 App ID，免费自签 7 天 10 个上限需留意，证书签无此限制"
-        },
-        {
-          "version": "1.0.22",
-          "buildVersion": "94",
-          "date": "2026-12-17T02:14:23Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.22/Zhijian.ipa",
-          "size": 1384013,
-          "localizedDescription": "- 回答切换改为原生横向分页：左右滑翻页、每页独立上下滚动、相邻回答预载；移除上下吸附和切换方式设置"
         }
       ]
     }
