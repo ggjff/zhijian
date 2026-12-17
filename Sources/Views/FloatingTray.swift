@@ -78,10 +78,10 @@ struct FloatingTrayButton: View {
     var body: some View {
         GeometryReader { geo in
             if !store.items.isEmpty && !store.settingsActive {
-                let baseX = buttonX < 0
-                    ? geo.size.width - 40 : buttonX
-                let baseY = buttonY < 0
-                    ? geo.size.height - 170 : buttonY
+                let baseX: CGFloat = buttonX < 0
+                    ? geo.size.width - 40 : CGFloat(buttonX)
+                let baseY: CGFloat = buttonY < 0
+                    ? geo.size.height - 170 : CGFloat(buttonY)
                 let isRight = baseX > geo.size.width / 2
                 let dockOffset: CGFloat = docked
                     ? (isRight ? 38 : -38) : 0
@@ -135,9 +135,10 @@ struct FloatingTrayButton: View {
                                         geo.size.height - 80)
                             // 贴最近的左右边，动画滑过去再吸附露一半
                             withAnimation(.easeInOut(duration: 0.25)) {
-                                buttonX = x < geo.size.width / 2
-                                    ? 40 : geo.size.width - 40
-                                buttonY = y
+                                buttonX = Double(
+                                             x < geo.size.width / 2
+                                            ? 40 : geo.size.width - 40)
+                                buttonY = Double(y)
                                 dragStart = nil
                                 drag = .zero
                             }
