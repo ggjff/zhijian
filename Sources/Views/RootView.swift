@@ -25,7 +25,15 @@ struct RootView: View {
                 .tag(1)
         }
         .onOpenURL { url in
-            // zhijian:// 外部跳转（Surge 改写知乎链接等）
+            // zhihu:// 跳转开关（设置里可关；关了不处理）
+            if url.scheme == "zhihu",
+               UserDefaults.standard.object(
+                   forKey: "handleZhihuScheme") != nil,
+               !UserDefaults.standard.bool(
+                   forKey: "handleZhihuScheme") {
+                return
+            }
+            // zhijian:// / zhihu:// 外部跳转
             if let route = ZhihuLink.route(for: url) {
                 NotificationCenter.default.post(
                     name: .zhijianOpenRoute, object: route)
