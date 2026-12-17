@@ -13,11 +13,38 @@ struct CollectionsView: View {
     @State private var editingFolder: CollectionFolder?
     @State private var showCreate = false
     @State private var deletingFolder: CollectionFolder?
+    /// 默认收藏夹（收藏时先入此夹），空为未设置。
+    /// 设置里不再单设「收藏」入口，选择器放本页顶部。
+    @AppStorage(DefaultCollection.idKey)
+    private var defaultCollectionID = ""
+    @AppStorage(DefaultCollection.nameKey)
+    private var defaultCollectionName = ""
 
     var body: some View {
         Group {
             if !folders.isEmpty {
                 List {
+                    Picker("默认收藏夹",
+                           selection: $defaultCollectionID) {
+                        Text("未设置（用第一个）").tag("")
+                        if !defaultCollectionID.isEmpty,
+                           !folders.contains(
+                               where: { $0.id == defaultCollectionID }) {
+                            Text(defaultCollectionName.isEmpty
+                                 ? "默认收藏夹"
+                                 : defaultCollectionName)
+                                .tag(defaultCollectionID)
+                        }
+                        ForEach(folders) { folder in
+                            Text(folder.title.isEmpty
+                                 ? "未命名收藏夹" : folder.title)
+                                .tag(folder.id)
+                        }
+                    }
+                    .onChange(of: defaultCollectionID) { _, newID in
+                        defaultCollectionName = folders
+                            .first { $0.id == newID }?.title ?? ""
+                    }
                     ForEach(folders) { folder in
                         Button {
                             push(.collection(id: folder.id,

@@ -11,6 +11,9 @@ struct CommentsView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var total = 0
+    /// 卡片视图开关（与首页/我的页共用）。
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
+    private var isCardStyle: Bool { homeListStyle == "card" }
 
     var body: some View {
         Group {
@@ -24,6 +27,12 @@ struct CommentsView: View {
                 List {
                     ForEach(comments) { comment in
                         CommentRow(comment: comment)
+                            .listRowInsets(EdgeInsets(
+                                top: isCardStyle ? 6 : 0, leading: 16,
+                                bottom: isCardStyle ? 6 : 0, trailing: 16))
+                            .listRowSeparator(isCardStyle
+                                              ? .hidden : .automatic)
+                            .listRowBackground(Color.clear)
                             .onAppear {
                                 if comment.id == comments.last?.id {
                                     Task { await load(first: false) }
@@ -32,9 +41,13 @@ struct CommentsView: View {
                     }
                     if loading {
                         LoadMoreFooter()
+                            .listRowBackground(Color.clear)
                     }
                 }
                 .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .background(isCardStyle ? Theme.pageBackground
+                            : Color(uiColor: .systemBackground))
                 .refreshable { await load(first: true) }
             }
         }
@@ -96,6 +109,8 @@ struct CommentRow: View {
     @State private var childrenLoaded = false
     @State private var childrenLoading = false
     @State private var expanded = false
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
+    private var isCardStyle: Bool { homeListStyle == "card" }
 
     init(comment: Comment, contentAuthorID: String? = nil) {
         self.comment = comment
@@ -103,6 +118,7 @@ struct CommentRow: View {
         _liked = State(initialValue: comment.liked)
         _likeCount = State(initialValue: comment.likeCount)
     }
+
     /// 楼中楼总数（接口计数与已拿到条数取大，避免计数不准）。
     private var childTotal: Int {
         max(comment.childCommentCount,
@@ -185,7 +201,14 @@ struct CommentRow: View {
                 ProgressView().padding(.leading, 36)
             }
         }
-        .padding(.vertical, 6)
+        .padding(.horizontal, isCardStyle ? 14 : 0)
+        .padding(.vertical, isCardStyle ? 12 : 6)
+        .background {
+            if isCardStyle {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Theme.cardBackground)
+            }
+        }
     }
 
     private func toggleLike() async {
@@ -412,6 +435,8 @@ struct InlineCommentsView: View {
     @State private var started = false
     @State private var error: String?
     @State private var total = 0
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
+    private var isCardStyle: Bool { homeListStyle == "card" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -435,7 +460,10 @@ struct InlineCommentsView: View {
                     CommentRow(comment: comment, contentAuthorID: contentAuthorID)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 6)
-                    Divider().padding(.leading, 16)
+                    if !isCardStyle {
+                        Divider().padding(.leading, 16)
+                    }
+                    Color.clear.frame(height: 0)
                         .onAppear {
                             if comment.id == comments.last?.id {
                                 Task { await load(first: false) }

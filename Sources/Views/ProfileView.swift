@@ -295,6 +295,13 @@ struct ProfileView: View {
     }
 }
 
+/// 「我的」页设置入口目的地（按钮+navigationDestination，
+/// 避免 NavigationLink 的系统箭头落在卡片外）。
+enum SettingsDest: String, Identifiable {
+    case general, appearance, content
+    var id: String { rawValue }
+}
+
 struct MeView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.pushRoute) private var push
@@ -325,6 +332,7 @@ struct MeView: View {
     private var defaultCollectionID = ""
     @AppStorage(DefaultCollection.nameKey)
     private var defaultCollectionName = ""
+    @State private var settingsDest: SettingsDest?
     @State private var collectionFolders: [CollectionFolder] = []
     @State private var loadingCollections = false
 
@@ -380,8 +388,14 @@ struct MeView: View {
                         .padding(.horizontal, 28)
                         .padding(.bottom, 14)
                     }
-                    .listRowInsets(EdgeInsets())
+                    .clipShape(RoundedRectangle(
+                        cornerRadius: homeListStyle == "card" ? 12 : 0))
+                    .listRowInsets(homeListStyle == "card"
+                        ? EdgeInsets(top: 6, leading: 16,
+                                     bottom: 6, trailing: 16)
+                        : EdgeInsets())
                     .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                     } else {
                         // banner 关：简单头像+名称行，点进个人页入口保留
                         Button {
@@ -415,6 +429,7 @@ struct MeView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .settingsCard()
                     }
                 }
                 Section {
@@ -435,6 +450,7 @@ struct MeView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .settingsCard()
                     historyRow
                 }
             } else {
@@ -456,6 +472,7 @@ struct MeView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
+                    .settingsCard()
                 }
             }
             if !session.isLoggedIn {
@@ -465,15 +482,12 @@ struct MeView: View {
                 }
             }
             Section("设置") {
-                NavigationLink {
-                    GeneralSettingsView()
-                } label: { settingsRow("通用", icon: "gearshape") }
-                NavigationLink {
-                    AppearanceSettingsView()
-                } label: { settingsRow("外观", icon: "paintpalette") }
-                NavigationLink {
-                    ContentSettingsView()
-                } label: { settingsRow("内容", icon: "doc.text") }
+                settingsEntryRow("通用", icon: "gearshape",
+                                 dest: .general)
+                settingsEntryRow("外观", icon: "paintpalette",
+                                 dest: .appearance)
+                settingsEntryRow("内容", icon: "doc.text",
+                                 dest: .content)
             }
             // 退出登录放最下边，避免在收藏夹附近误触
             if session.isLoggedIn {
@@ -484,12 +498,20 @@ struct MeView: View {
                         settingsRow("退出登录",
                                     icon: "rectangle.portrait.and.arrow.right")
                     }
+                    .settingsCard()
                 }
             }
         }
         // 卡片视图关：空白底 + 分割线，banner 顶到屏幕边缘；
         // 开：系统分组卡片样式。
         .modifier(ProfileListStyle(topEdge: true))
+        .navigationDestination(item: $settingsDest) { dest in
+            switch dest {
+            case .general: GeneralSettingsView()
+            case .appearance: AppearanceSettingsView()
+            case .content: ContentSettingsView()
+            }
+        }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -521,6 +543,23 @@ struct MeView: View {
         } message: {
             Text("退出后需要重新登录才能看关注动态和收藏夹。")
         }
+    }
+
+    private func settingsEntryRow(_ title: String, icon: String,
+                                  dest: SettingsDest) -> some View {
+        Button {
+            settingsDest = dest
+        } label: {
+            HStack(spacing: 12) {
+                settingsRow(title, icon: icon)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .settingsCard()
     }
 
     func settingsRow(_ title: String,
@@ -563,6 +602,7 @@ struct MeView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .settingsCard()
     }
 
     private var historyRow: some View {
@@ -582,6 +622,7 @@ struct MeView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .settingsCard()
     }
 
     /// 加载收藏夹列表供「默认收藏夹」选择（只拉第一页 20 个）。
@@ -695,10 +736,13 @@ struct FilterSettingsView: View {
                     Label("过滤强度", systemImage: "gauge.with.needle")
                 }
                 .disabled(!enableQuality)
+                .settingsCard()
                 Text("推广屏蔽与质量过滤仅作用于推荐流，关注流与热榜不过滤。修改后下拉刷新信息流生效。")
+                .settingsNote()
                 filterToggle("长按不感兴趣", icon: "eye.slash",
                              isOn: $longPressUninterested)
                 Text("开启后长按信息流卡片可标记不感兴趣，减少相似推荐。")
+                .settingsNote()
         }
     }
 
@@ -708,6 +752,7 @@ struct FilterSettingsView: View {
             Label(title, systemImage: icon)
         }
         .tint(Theme.accent)
+        .settingsCard()
     }
 }
 
@@ -729,6 +774,7 @@ struct AppearanceSettingsView: View {
                     Text("浅色").tag("light")
                     Text("深色").tag("dark")
                 }
+                .settingsCard()
             
                 Picker("正文字号", selection: $fontScale) {
                     Text("小").tag(0.9)
@@ -736,18 +782,24 @@ struct AppearanceSettingsView: View {
                     Text("大").tag(1.12)
                     Text("特大").tag(1.25)
                 }
+                .settingsCard()
                 Text("知简正文字号预览，回答与评论按此大小显示。")
                     .font(ReadingFont.body(scale: fontScale))
                     .foregroundStyle(.secondary)
+                    .settingsCard()
             
                 Toggle("卡片视图", isOn: Binding(
                     get: { homeListStyle == "card" },
                     set: { homeListStyle = $0 ? "card" : "dashed" }))
                     .tint(Theme.accent)
+                    .settingsCard()
             Text("关掉时首页信息流和「我的」页为空白底分割线；打开为卡片样式。")
+                .settingsNote()
                 Toggle("「我的」banner 图", isOn: $showMeBanner)
                     .tint(Theme.accent)
+                    .settingsCard()
             Text("关掉后「我的」页顶部只显示头像和名称，不显示 banner 图。")
+                .settingsNote()
         }
         .modifier(ProfileListStyle())
         .navigationTitle("外观")
@@ -755,7 +807,7 @@ struct AppearanceSettingsView: View {
     }
 }
 
-/// 关于：版本（读 App 实际版本号）、协议与声明。
+/// 关于（在「通用」里直接展开）：版本、协议与声明。
 struct AboutView: View {
     private var versionText: String {
         let info = Bundle.main.infoDictionary
@@ -765,17 +817,18 @@ struct AboutView: View {
     }
 
     var body: some View {
-        List {
+        Group {
                 LabeledContent("版本", value: versionText)
+                    .settingsCard()
                 LabeledContent("协议", value: "GPL-3.0")
+                    .settingsCard()
             Text("知简是第三方开源客户端，与知乎官方无关。接口逻辑参考 huamurui/zhihu-minus-minus。")
+                .settingsNote()
                 Text("只看不发：不提供写回答、文章、想法与发评论等创作功能，专注阅读；赞同、收藏、关注等轻互动保留。")
+                .settingsNote()
                 Text("简洁优先：界面与功能做减法，不堆砌入口，不打扰阅读。")
-            
+                .settingsNote()
         }
-        .modifier(ProfileListStyle())
-        .navigationTitle("关于")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -796,18 +849,24 @@ struct VideoSettingsView: View {
                     Text("480p").tag("sd")
                     Text("流畅").tag("ld")
                 }
+                .settingsCard()
                 Toggle("自动播放", isOn: $autoplay)
                     .tint(Theme.accent)
+                    .settingsCard()
             Text("打开视频页时按默认清晰度播放；该清晰度不存在时自动用最接近的。播放页里临时切换清晰度会同步更新这里。关闭自动播放后需点按播放。")
+                .settingsNote()
                 Toggle("GIF 自动播放", isOn: $gifAutoplay)
                     .tint(Theme.accent)
+                    .settingsCard()
             Text("正文、想法与评论里的 GIF 动图自动循环播放；关闭后只显示静态首帧。")
+                .settingsNote()
         }
     }
 }
 
 
-/// 我的页列表样式：卡片视图开关控制。
+/// 列表样式：卡片视图时 plain 列表+分组底色，每行单独成卡
+/// （见 SettingsCardRow）；关时空白底+实线分割。
 struct ProfileListStyle: ViewModifier {
     var card: Bool? = nil
     var topEdge = false
@@ -815,7 +874,10 @@ struct ProfileListStyle: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if card ?? (homeListStyle == "card") {
-            content.listStyle(.insetGrouped)
+            content
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .background(Theme.pageBackground)
         } else if topEdge {
             content
                 .listStyle(.plain)
@@ -832,6 +894,54 @@ struct ProfileListStyle: ViewModifier {
 }
 
 
+/// 设置行：卡片视图时单独成卡（无实线分割），关时原样。
+struct SettingsCardRow: ViewModifier {
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if homeListStyle == "card" {
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Theme.cardBackground)
+                }
+                .listRowInsets(EdgeInsets(top: 6, leading: 16,
+                                          bottom: 6, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+        } else {
+            content
+        }
+    }
+}
+
+/// 设置说明文字：卡片视图时不入卡，小字灰字贴在卡片下方。
+struct SettingsNoteRow: ViewModifier {
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if homeListStyle == "card" {
+            content
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .listRowInsets(EdgeInsets(top: 2, leading: 20,
+                                          bottom: 6, trailing: 20))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func settingsCard() -> some View { modifier(SettingsCardRow()) }
+    func settingsNote() -> some View { modifier(SettingsNoteRow()) }
+}
+
 /// 设置二级菜单：通用。
 private struct GeneralSettingsView: View {
     @AppStorage("showSearchHistory") private var showSearchHistory = true
@@ -847,17 +957,16 @@ private struct GeneralSettingsView: View {
         List {
                 Toggle("回答切换震动", isOn: $answerSwitchHaptic)
                     .tint(Theme.accent)
+                    .settingsCard()
             
                 Toggle("zhihu:// 跳转到知简",
                        isOn: $handleZhihuScheme)
                     .tint(Theme.accent)
+                    .settingsCard()
             Text("知简认领了 zhihu:// 协议：手机没装知乎官方 App 时，其他 App/网页里的 zhihu:// 跳转会打开知简。装了官方 App 时由系统决定打开哪个，知简无法保证。关闭后，跳到知简的 zhihu:// 链接将不处理。")
-            NavigationLink {
-                StorageSettingsView()
-            } label: { settingsRowView("存储", icon: "internaldrive") }
-            NavigationLink {
-                AboutView()
-            } label: { settingsRowView("关于", icon: "info.circle") }
+                .settingsNote()
+            StorageSettingsView()
+            AboutView()
         }
         .modifier(ProfileListStyle())
         .navigationTitle("通用")
@@ -865,65 +974,7 @@ private struct GeneralSettingsView: View {
     }
 }
 
-/// 设置二级菜单：收藏。
-private struct CollectionSettingsView: View {
-    @Environment(SessionStore.self) private var session
-    @AppStorage(DefaultCollection.idKey)
-    private var defaultCollectionID = ""
-    @AppStorage(DefaultCollection.nameKey)
-    private var defaultCollectionName = ""
-    @State private var folders: [CollectionFolder] = []
-
-    var body: some View {
-        List {
-                if session.isLoggedIn {
-                    Picker("默认收藏夹",
-                           selection: $defaultCollectionID) {
-                        Text("未设置（用第一个）").tag("")
-                        if !defaultCollectionID.isEmpty,
-                           !folders.contains(
-                               where: { $0.id == defaultCollectionID }) {
-                            Text(defaultCollectionName.isEmpty
-                                 ? "默认收藏夹"
-                                 : defaultCollectionName)
-                                .tag(defaultCollectionID)
-                        }
-                        ForEach(folders) { folder in
-                            Text(folder.title).tag(folder.id)
-                        }
-                    }
-                    .onChange(of: defaultCollectionID) { _, newID in
-                        defaultCollectionName = folders
-                            .first { $0.id == newID }?.title ?? ""
-                    }
-                } else {
-                    HStack {
-                        Text("默认收藏夹")
-                        Spacer()
-                        Text("请先登录")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            
-        }
-        .modifier(ProfileListStyle())
-        .navigationTitle("收藏")
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
-            guard session.isLoggedIn else { return }
-            await session.ready()
-            if session.me == nil { await session.refreshMe() }
-            guard let key = session.me?.profileKey,
-                  !key.isEmpty else { return }
-            if let page = try? await session.api.myCollections(
-                userKey: key, offset: 0) {
-                folders = page.data.filter { !$0.id.isEmpty }
-            }
-        }
-    }
-}
-
-/// 设置二级菜单：存储。
+/// 存储（在「通用」里直接展开）：缓存上限 + 清除缓存。
 private struct StorageSettingsView: View {
     @Environment(SessionStore.self) private var session
     @AppStorage(CacheManager.limitKey) private var cacheLimitMB = 500
@@ -932,7 +983,7 @@ private struct StorageSettingsView: View {
     @State private var showConfirm = false
 
     var body: some View {
-        List {
+        Group {
                 Picker("缓存上限", selection: $cacheLimitMB) {
                     Text("100 MB").tag(100)
                     Text("200 MB").tag(200)
@@ -941,6 +992,7 @@ private struct StorageSettingsView: View {
                     Text("2 GB").tag(2048)
                     Text("不限制").tag(0)
                 }
+                .settingsCard()
                 .onChange(of: cacheLimitMB) { _, _ in
                     Task {
                         await CacheManager.enforceLimit(api: session.api)
@@ -965,11 +1017,8 @@ private struct StorageSettingsView: View {
                     }
                 }
                 .disabled(clearing)
-            
+                .settingsCard()
         }
-        .modifier(ProfileListStyle())
-        .navigationTitle("存储")
-        .navigationBarTitleDisplayMode(.inline)
         .task {
             cacheSize = await Task.detached {
                 CacheManager.totalSize()
@@ -1004,10 +1053,13 @@ private struct ContentSettingsView: View {
         List {
             Toggle("记录浏览历史", isOn: $recordBrowseHistory)
                 .tint(Theme.accent)
+                .settingsCard()
             Toggle("显示热榜", isOn: $showHotList)
                 .tint(Theme.accent)
+                .settingsCard()
             Toggle("显示搜索历史", isOn: $showSearchHistory)
                 .tint(Theme.accent)
+                .settingsCard()
             FilterSettingsView()
             VideoSettingsView()
         }
