@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "99",
+      "buildVersion": "107",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.27/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.27",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.35/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.35",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1407697,
-      "version": "1.0.27",
-      "versionDate": "2026-12-17T06:41:21Z",
+      "size": 1404030,
+      "version": "1.0.35",
+      "versionDate": "2026-12-17T06:59:45Z",
       "versions": [
+        {
+          "version": "1.0.35",
+          "buildVersion": "107",
+          "date": "2026-12-17T06:59:45Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.35/Zhijian.ipa",
+          "size": 1404030,
+          "localizedDescription": "- 去掉 Safari 扩展，改为认领 zhihu:// 跳转协议：没装官方 App 时 zhihu:// 链接直接跳知简；设置里可开关并附说明"
+        },
         {
           "version": "1.0.27",
           "buildVersion": "99",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.3/Zhijian.ipa",
           "size": 1383291,
           "localizedDescription": "- 所有视频改为当前页内联播放：信息流、搜索、收藏、通知、个人页的视频卡与想法/正文内嵌视频，点封面原地变系统播放器播放，不再跳转视频页；多清晰度可切换，自动播放设置仍生效（默认关，关时点封面才播）\n- 修复想法视频点开显示「资源不存在」：想法视频自带播放直链，改为直接播放，不再误当视频帖打开"
-        },
-        {
-          "version": "1.0.1",
-          "buildVersion": "73",
-          "date": "2026-12-16T02:50:25Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.1/Zhijian.ipa",
-          "size": 1341593,
-          "localizedDescription": "- 修复想法与正文内嵌视频不显示：想法详情、回答/文章正文里的视频显示封面与播放入口，点击进视频页；信息流/收藏卡片加播放标识\n- 全面排查内容被丢弃：搜索结果补回视频/话题/专栏，信息流与收藏的未知类型（专栏/课程等）降级为可点卡片不再整条消失，正文表格/视频标签/多图/引用与列表内图片不再丢，想法其他段落（链接/话题等）正常显示，通知/历史打开想法自动拉正文，个人页新增想法 tab，问题页显示话题\n- GIF 动图播放：正文、想法与评论里的 GIF 自动循环播放，点开全屏也可播；设置「视频与 GIF」可关闭自动播放（关后显示静态首帧）"
         }
       ]
     }
