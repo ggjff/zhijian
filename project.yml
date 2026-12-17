@@ -19,6 +19,9 @@ targets:
     sources:
       - path: Sources
       - path: Resources
+    dependencies:
+      - target: ZhijianSafariExtension
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ggjff.zhijian
@@ -38,6 +41,30 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: com.ggjff.zhijian
+            CFBundleURLSchemes:
+              - zhijian
+  ZhijianSafariExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.4"
+    sources:
+      - path: SafariExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ggjff.zhijian.safariextension
+        PRODUCT_NAME: ZhijianSafariExtension
+    info:
+      path: SafariExtension/Info.plist
+      properties:
+        CFBundleDisplayName: 知简跳转
+        CFBundleName: ZhijianSafariExtension
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.Safari.web-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
 schemes:
   Zhijian:
     build:
