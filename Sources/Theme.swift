@@ -123,6 +123,24 @@ enum ZhihuLink {
             }
             return nil
         }
+        // 没装官方 App 时可认领 zhihu:// 跳转：
+        // zhihu://answers/{id}、zhihu://questions/{qid}/answers/{aid} 等
+        if url.scheme == "zhihu", let host = url.host {
+            // zhihu://www.zhihu.com/... 时 host 是域名，只取路径
+            var segs = url.path.split(separator: "/").map(String.init)
+            if !host.contains("zhihu.com") { segs.insert(host, at: 0) }
+            let singular = ["answers": "answer", "questions": "question",
+                            "articles": "p", "article": "p",
+                            "pins": "pin", "videos": "zvideo",
+                            "org": "people", "member": "people"]
+            let mapped = segs.map { singular[$0] ?? $0 }
+            var comps = URLComponents()
+            comps.scheme = "https"
+            comps.host = "www.zhihu.com"
+            comps.path = "/" + mapped.joined(separator: "/")
+            if let real = comps.url { return route(for: real) }
+            return nil
+        }
         guard let host = url.host, host.contains("zhihu.com") else { return nil }
         let parts = url.path.split(separator: "/").map(String.init)
         // /question/{qid}/answer/{aid}
@@ -135,7 +153,8 @@ enum ZhihuLink {
             case "question": return .question(id: parts[1])
             case "answer": return .answer(id: parts[1], title: nil, context: nil)
             case "p": return .article(id: parts[1])
-            case "people": return .member(key: parts[1])
+            case "people", "org", "member":
+                return .member(key: parts[1])
             case "pin": return .pin(id: parts[1], content: nil, author: nil)
             case "zvideo", "video": return .video(id: parts[1])
             default: break
