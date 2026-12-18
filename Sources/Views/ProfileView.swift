@@ -722,6 +722,8 @@ struct FilterSettingsView: View {
             .disabled(!enableQuality)
         } footer: {
             Text("推广屏蔽与质量过滤仅作用于推荐流，关注流与热榜不过滤。修改后下拉刷新信息流生效。")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
         }
     }
 
@@ -759,6 +761,8 @@ struct AppearanceSettingsView: View {
                 }
             } footer: {
                 Text("知简正文字号预览，回答与评论按此大小显示。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
             Section {
                 Toggle("卡片视图", isOn: Binding(
@@ -767,12 +771,16 @@ struct AppearanceSettingsView: View {
                     .tint(Theme.accent)
             } footer: {
                 Text("关掉时首页信息流和「我的」页为空白底分割线；打开为卡片样式。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
             Section {
                 Toggle("「我的」banner 图", isOn: $showMeBanner)
                     .tint(Theme.accent)
             } footer: {
                 Text("关掉后「我的」页顶部只显示头像和名称，不显示 banner 图。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
         }
         .modifier(ProfileListStyle(grouped: true))
@@ -796,6 +804,8 @@ struct AboutView: View {
             LabeledContent("协议", value: "GPL-3.0")
         } footer: {
             Text("知简是第三方开源客户端，与知乎官方无关。接口逻辑参考 huamurui/zhihu-minus-minus。只看不发：不提供写回答、文章、想法与发评论等创作功能，专注阅读；赞同、收藏、关注等轻互动保留。简洁优先：界面与功能做减法，不堆砌入口，不打扰阅读。")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
         }
     }
 }
@@ -823,6 +833,8 @@ struct VideoSettingsView: View {
                 .tint(Theme.accent)
         } footer: {
             Text("打开视频页时按默认清晰度播放；该清晰度不存在时自动用最接近的。播放页里临时切换清晰度会同步更新这里。关闭自动播放后需点按播放。正文、想法与评论里的 GIF 动图自动循环播放；关闭后只显示静态首帧。")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
         }
     }
 }
@@ -876,6 +888,8 @@ private struct GeneralSettingsView: View {
                     .tint(Theme.accent)
             } footer: {
                 Text("知简认领了 zhihu:// 协议：手机没装知乎官方 App 时，其他 App/网页里的 zhihu:// 跳转会打开知简。装了官方 App 时由系统决定打开哪个，知简无法保证。关闭后，跳到知简的 zhihu:// 链接将不处理。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
             StorageSettingsView()
             AboutView()
@@ -973,6 +987,8 @@ private struct ContentSettingsView: View {
                     .tint(Theme.accent)
             } footer: {
                 Text("开启长按不感兴趣后，长按信息流卡片可标记不感兴趣，减少相似推荐。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
             FilterSettingsView()
             VideoSettingsView()
