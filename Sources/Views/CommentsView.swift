@@ -435,6 +435,9 @@ struct InlineCommentsView: View {
     let resourceID: String
     var totalCount: Int = 0
     var contentAuthorID: String?
+    /// 是否当前页。相邻页只预加载第一页评论，
+    /// 不自动翻页加载更多，避免多页一起刷请求把接口打限流。
+    var active: Bool = true
     @Environment(SessionStore.self) private var session
     @State private var comments: [Comment] = []
     @State private var nextOffset: String? = ""
@@ -478,7 +481,8 @@ struct InlineCommentsView: View {
                     }
                     Color.clear.frame(height: 0)
                         .onAppear {
-                            if comment.id == comments.last?.id {
+                            if active,
+                               comment.id == comments.last?.id {
                                 Task { await load(first: false) }
                             }
                         }
@@ -495,6 +499,17 @@ struct InlineCommentsView: View {
         .task { await startIfNeeded() }
         .onAppear {
             Task { await startIfNeeded() }
+        }
+        .onChange(of: active) { _, nowActive in
+            guard nowActive else { return }
+            Task {
+                await startIfNeeded()
+                // 预加载只拉了第一页；变当前页后补下一页，
+                // 免得停在底部时加载更多触发器不再触发
+                if finished, !isEnd {
+                    await load(first: false)
+                }
+            }
         }
     }
 

@@ -373,7 +373,8 @@ struct AnswerDetailView: View {
                             resourceID: id,
                             totalCount: currentAnswer?.id == id
                                 ? currentAnswer?.commentCount ?? 0 : 0,
-                            contentAuthorID: authorIDs[id])
+                            contentAuthorID: authorIDs[id],
+                            active: i == index)
                         .id("comments-\(id)")
                     }
                     if isEnd, i == ids.count - 1, ids.count > 1 {
@@ -1544,8 +1545,13 @@ struct AnswerPagerView: UIViewControllerRepresentable {
         guard let visible = vc.viewControllers?.first
                 as? AnswerPageHost,
               !context.coordinator.transitioning,
-              ids.indices.contains(index),
-              visible.answerID != ids[index] else { return }
+              ids.indices.contains(index) else { return }
+        if visible.answerID == ids[index] {
+            // 当前页也要刷新 rootView，否则评论区的
+            // active/相邻门控停留在建页时的旧 index
+            visible.rootView = page(ids[index], index)
+            return
+        }
         vc.setViewControllers(
             [context.coordinator.controller(at: index)],
             direction: .forward, animated: false)
