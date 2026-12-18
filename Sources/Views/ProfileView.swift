@@ -297,7 +297,21 @@ struct ProfileView: View {
         do {
             let page = try await session.api.memberPins(
                 key: memberKey, offset: first ? 0 : pinsOffset)
-            let cards = page.data.compactMap(APIClient.pinCard(from:))
+            var cards = page.data.compactMap(APIClient.pinCard(from:))
+            // 列表接口常不带视频/图片段：无缩略图的逐条拉详情补
+            for i in cards.indices where cards[i].thumbnail == nil {
+                let rawID = String(cards[i].id.dropFirst(4))
+                if let target = try? await session.api.pin(id: rawID),
+                   let rich = APIClient.pinCard(from: target) {
+                    if rich.thumbnail != nil {
+                        cards[i].thumbnail = rich.thumbnail
+                    }
+                    if rich.hasVideo { cards[i].hasVideo = true }
+                    if let c = rich.pinContent, !c.isEmpty {
+                        cards[i].pinContent = c
+                    }
+                }
+            }
             if first {
                 pinCards = cards
                 pinsOffset = page.data.count
