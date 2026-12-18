@@ -68,6 +68,7 @@ jobs:
           ls -la Zhijian.ipa
 
       - name: Upload artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: Zhijian-ipa-${{ matrix.os }}
