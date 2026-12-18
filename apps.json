@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "139",
+      "buildVersion": "141",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.0/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.0",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.2/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.2",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1453502,
-      "version": "1.1.0",
-      "versionDate": "2026-12-18T00:54:14Z",
+      "size": 1455478,
+      "version": "1.1.2",
+      "versionDate": "2026-12-18T01:25:57Z",
       "versions": [
+        {
+          "version": "1.1.2",
+          "buildVersion": "141",
+          "date": "2026-12-18T01:25:57Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.2/Zhijian.ipa",
+          "size": 1455478,
+          "localizedDescription": "- 关闭卡片视图时，设置里的注释也用小字灰字"
+        },
         {
           "version": "1.1.0",
           "buildVersion": "139",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.42/Zhijian.ipa",
           "size": 1415904,
           "localizedDescription": "- 关注页恢复 Web 动态接口，改按 offset 分页续拉更早动态（App 接口无内容）\n- 回答页放弃右滑返回，改浮动返回按钮，可拖动贴边并记住位置"
-        },
-        {
-          "version": "1.0.38",
-          "buildVersion": "110",
-          "date": "2026-12-17T07:21:48Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.38/Zhijian.ipa",
-          "size": 1405791,
-          "localizedDescription": "- 关注页改走 App 动态接口分页，修复只能看到最近几条、滑不到更早动态\n- 回答页左边缘右滑返回再修：手势探针改挂 overlay 并全树查找分页滚动视图\n- 首页顶部推荐/关注/热榜去掉分段框，改文字标签：选中变色加下划线"
         }
       ]
     }
