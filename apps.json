@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "154",
+      "buildVersion": "160",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.15/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.15",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.21/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.21",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1478169,
-      "version": "1.1.15",
-      "versionDate": "2026-12-18T08:42:35Z",
+      "size": 1481082,
+      "version": "1.1.21",
+      "versionDate": "2026-12-18T09:09:20Z",
       "versions": [
+        {
+          "version": "1.1.21",
+          "buildVersion": "160",
+          "date": "2026-12-18T09:09:20Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.21/Zhijian.ipa",
+          "size": 1481082,
+          "localizedDescription": "- 个人页想法逐条拉详情补视频/图片缩略图，详情带播放入口\n- 想法视频在列表里直接是视频窗口，点播放直接播，不用缩略图"
+        },
         {
           "version": "1.1.15",
           "buildVersion": "154",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.59/Zhijian.ipa",
           "size": 1437234,
           "localizedDescription": "- 默认收藏夹选择移到「我的收藏夹」页面顶部（设置里不再单设收藏入口）\n- 设置「通用」里存储与关于直接展开，不再套一层页面\n- 卡片视图开启时评论也改卡片（评论页与正文下方内嵌评论）\n- 卡片视图开启时设置页与「我的」页每行单独成卡，不再整组卡片加实线分割"
-        },
-        {
-          "version": "1.0.57",
-          "buildVersion": "129",
-          "date": "2026-12-17T11:33:44Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.57/Zhijian.ipa",
-          "size": 1423604,
-          "localizedDescription": "- 返回按钮拖动松手不再误触发返回，只有点击才返回\n- 我的页去掉卡片改空白底分割线，banner 占满屏宽顶到顶部\n- 首页信息流分割线改实线\n- 外观设置改「卡片视图」开关控制首页/我的页样式\n- 回答页长标题上滑展开、下滑折叠\n- 设置分类收进二级菜单：通用（含存储/关于）/外观/内容\n- 点评论按钮准确跳到评论开头\n- 我的页图标尺寸对齐统一\n- 浏览历史/搜索历史/热榜开关移到内容"
         }
       ]
     }
