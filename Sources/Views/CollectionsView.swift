@@ -335,6 +335,8 @@ struct CollectionDetailView: View {
         card.commentCount = c.commentCount
         card.answerCount = c.answerCount
         card.thumbnail = c.thumbnail ?? c.imageURL
+            ?? APIClient.firstImageURL(in: c.contentText)
+            ?? APIClient.firstImageURL(in: c.excerpt)
         card.createdTime = c.createdTime
         card.linkURL = c.url
         switch c.type {
@@ -361,9 +363,15 @@ struct CollectionDetailView: View {
                 ?? c.pinSegments.map(APIClient.pinHTML)
             card.hasVideo = c.pinSegments?
                 .contains(where: \.isVideo) ?? false
+            card.videoStreams = c.pinSegments?
+                .flatMap(\.streams) ?? []
+            card.videoID = c.pinSegments?
+                .compactMap(\.videoID).first
             if card.thumbnail == nil {
                 card.thumbnail = c.pinSegments?
                     .first(where: { $0.videoCover != nil })?.videoCover
+                    ?? c.pinSegments?.compactMap(\.anyImageURL).first
+                    ?? APIClient.firstImageURL(in: card.pinContent)
             }
         case "zvideo", "video":
             card.kind = .video
