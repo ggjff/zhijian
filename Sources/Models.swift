@@ -615,6 +615,8 @@ struct FeedCard: Identifiable, Sendable, Hashable {
     var pinContent: String?
     /// pin 内含视频（卡片缩略图加播放标识）
     var hasVideo: Bool = false
+    var videoStreams: [VideoStream] = []
+    var videoID: String?
     /// 未知类型（专栏/话题/课程等）降级卡片的打开链接
     var linkURL: String?
 }

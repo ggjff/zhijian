@@ -267,6 +267,10 @@ extension APIClient {
                 t.contentText ?? Self.pinExcerptText(segments))
             card.pinContent = t.contentText ?? Self.pinHTML(segments)
             card.hasVideo = segments.contains(where: \.isVideo)
+        card.videoStreams = segments.flatMap(\.streams)
+        card.videoID = segments.compactMap(\.videoID).first
+            card.videoStreams = segments.flatMap(\.streams)
+            card.videoID = segments.compactMap(\.videoID).first
             if card.thumbnail == nil {
                 card.thumbnail = segments
                     .first(where: { $0.videoCover != nil })?.videoCover
