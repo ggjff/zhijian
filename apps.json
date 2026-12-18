@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "176",
+      "buildVersion": "178",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.37/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.37",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.39/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.39",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1490631,
-      "version": "1.1.37",
-      "versionDate": "2026-12-18T11:32:46Z",
+      "size": 1486124,
+      "version": "1.1.39",
+      "versionDate": "2026-12-18T12:49:17Z",
       "versions": [
+        {
+          "version": "1.1.39",
+          "buildVersion": "178",
+          "date": "2026-12-18T12:49:17Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.39/Zhijian.ipa",
+          "size": 1486124,
+          "localizedDescription": "- 回答页翻到第三页起评论不加载：预加载被取消时露出页面自动重试\n- 回答页去掉浮动返回按钮，边缘右滑返回"
+        },
         {
           "version": "1.1.37",
           "buildVersion": "176",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.7/Zhijian.ipa",
           "size": 1456759,
           "localizedDescription": "- 修复浮窗列表缩略图不显示（详情接口未请求封面图，改从正文取第一张图兜底）"
-        },
-        {
-          "version": "1.1.4",
-          "buildVersion": "143",
-          "date": "2026-12-18T01:51:49Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.4/Zhijian.ipa",
-          "size": 1456885,
-          "localizedDescription": "- 浮窗列表显示图片缩略图预览"
         }
       ]
     }
