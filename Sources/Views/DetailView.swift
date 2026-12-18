@@ -1099,8 +1099,11 @@ struct PinDetailView: View {
     @State private var scrollToComments = 0
 
     private var displayContent: String? {
-        if let content, !content.isEmpty { return content }
-        return fetchedContent
+        // 详情接口拉到的正文优先：列表卡片的正文可能缺视频段
+        if let fetchedContent, !fetchedContent.isEmpty {
+            return fetchedContent
+        }
+        return content
     }
 
     var body: some View {
@@ -1147,27 +1150,28 @@ struct PinDetailView: View {
     /// 通知/历史/站内链接进来时没有正文，拉想法详情补齐；
     /// 有正文时也记一条浏览历史。
     private func loadIfNeeded() async {
-        if let displayContent, !displayContent.isEmpty {
-            recordHistory(html: displayContent,
-                          authorName: author?.name)
-            return
-        }
-        guard !loading else { return }
+        // 始终拉详情补齐视频段（列表正文可能只有文本），
+        // 拉到前先显示列表正文；失败保留列表正文。
+        guard !loading, fetchedContent == nil else { return }
         loading = true
         defer { loading = false }
         do {
             let target = try await session.api.pin(id: pinID)
             fetchedAuthor = target.author
-            let html = target.contentText
-                ?? APIClient.pinHTML(target.pinSegments ?? [])
+            let segments = target.pinSegments ?? []
+            let html = segments.contains(where: \.isVideo)
+                ? APIClient.pinHTML(segments)
+                : (target.contentText
+                   ?? APIClient.pinHTML(segments))
             fetchedContent = html.isEmpty ? nil : html
             loadFailed = fetchedContent == nil
+                && (content?.isEmpty ?? true)
             if let fetchedContent {
                 recordHistory(html: fetchedContent,
                               authorName: target.author?.name)
             }
         } catch {
-            loadFailed = true
+            loadFailed = content?.isEmpty ?? true
         }
     }
 
@@ -1409,12 +1413,20 @@ struct AnswerRow: View {
                     }
                 }
             }
-            Text(APIClient.plainText(
-                answer.excerpt.isEmpty ? answer.content : answer.excerpt))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(4)
-                .multilineTextAlignment(.leading)
+            HStack(alignment: .top, spacing: 12) {
+                Text(APIClient.plainText(
+                    answer.excerpt.isEmpty ? answer.content : answer.excerpt))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(4)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                RowThumbnail(url: answer.thumbnail
+                             ?? APIClient.firstImageURL(
+                                 in: answer.content)
+                             ?? APIClient.firstImageURL(
+                                 in: answer.excerpt))
+            }
             HStack(spacing: 14) {
                 CountLabel(text: Format.count(answer.voteupCount), systemImage: "arrowtriangle.up")
                     .lineLimit(1)

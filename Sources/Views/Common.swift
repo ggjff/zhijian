@@ -270,3 +270,23 @@ extension View {
         background(InteractivePopEnabler().frame(width: 0, height: 0))
     }
 }
+
+
+/// 列表行右侧缩略图（96x72，与信息流一致）。
+struct RowThumbnail: View {
+    let url: String?
+    var body: some View {
+        if let url, let u = URL(string: url) {
+            AsyncImage(url: u) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().scaledToFill()
+                default:
+                    Color.secondary.opacity(0.12)
+                }
+            }
+            .frame(width: 96, height: 72)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+    }
+}

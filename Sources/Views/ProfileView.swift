@@ -84,11 +84,22 @@ struct ProfileView: View {
                                         Text(article.title)
                                             .font(.headline)
                                             .multilineTextAlignment(.leading)
-                                        Text(APIClient.plainText(article.excerpt))
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(3)
-                                            .multilineTextAlignment(.leading)
+                                        HStack(alignment: .top,
+                                               spacing: 12) {
+                                            Text(APIClient.plainText(article.excerpt))
+                                                .font(.subheadline)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(3)
+                                                .multilineTextAlignment(.leading)
+                                                .frame(maxWidth: .infinity,
+                                                       alignment: .leading)
+                                            RowThumbnail(
+                                                url: article.imageURL
+                                                ?? APIClient.firstImageURL(
+                                                    in: article.content)
+                                                ?? APIClient.firstImageURL(
+                                                    in: article.excerpt))
+                                        }
                                         HStack(spacing: 14) {
                                             CountLabel(text: Format.count(article.voteupCount), systemImage: "arrowtriangle.up")
                                             CountLabel(text: Format.count(article.commentCount), systemImage: "text.bubble")
