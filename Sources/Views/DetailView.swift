@@ -216,19 +216,24 @@ struct AnswerDetailView: View {
         self.questionTitle = questionTitle
         self.context = context
         if let context, !context.answerIDs.isEmpty {
-            _ids = State(initialValue: context.answerIDs)
+            // 去重：重复 id 会让分页 ForEach 崩溃
+            var seen = Set<String>()
+            let uniqueIDs = context.answerIDs.filter {
+                seen.insert($0).inserted
+            }
+            _ids = State(initialValue: uniqueIDs)
             _index = State(initialValue:
-                min(max(context.index, 0), context.answerIDs.count - 1))
+                min(max(context.index, 0), uniqueIDs.count - 1))
             _offset = State(initialValue: context.loadedCount > 0
                 ? context.loadedCount : context.answerIDs.count)
             _isEnd = State(initialValue: context.isEnd)
             _sequenceReady = State(initialValue: true)
             _pageID = State(initialValue:
-                context.answerIDs[min(max(context.index, 0),
-                                      context.answerIDs.count - 1)])
+                uniqueIDs[min(max(context.index, 0),
+                              uniqueIDs.count - 1)])
             _visitedIDs = State(initialValue: [
-                context.answerIDs[min(max(context.index, 0),
-                                      context.answerIDs.count - 1)]
+                uniqueIDs[min(max(context.index, 0),
+                              uniqueIDs.count - 1)]
             ])
         } else {
             _ids = State(initialValue: [answerID])
@@ -255,7 +260,9 @@ struct AnswerDetailView: View {
         return "回答"
     }
 
-    private var currentID: String { ids[index] }
+    private var currentID: String {
+        ids.indices.contains(index) ? ids[index] : answerID
+    }
 
     var body: some View {
         VStack(spacing: 0) {
