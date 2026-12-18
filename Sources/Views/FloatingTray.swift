@@ -88,24 +88,14 @@ struct FloatingTrayButton: View {
                 Button {
                     if !dragged { showPanel = true }
                 } label: {
-                    ZStack(alignment: isRight
-                           ? .topLeading : .topTrailing) {
-                        Image(systemName: "rectangle.stack")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .frame(width: 48, height: 48)
-                            .glassCircle()
-                            .shadow(color: .black.opacity(0.18),
-                                    radius: 6, y: 2)
-                        Text("\(store.items.count)")
-                            .font(.caption2.bold())
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Theme.accent, in: Capsule())
-                            .offset(x: isRight ? -4 : 4, y: -4)
-                    }
-                    .contentShape(Rectangle())
+                    Image(systemName: "rectangle.stack")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 48, height: 48)
+                        .glassCircle()
+                        .shadow(color: .black.opacity(0.18),
+                                radius: 6, y: 2)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(AccentPressStyle())
                 .accessibilityLabel("浮窗，\(store.items.count) 条")
@@ -136,8 +126,8 @@ struct FloatingTrayButton: View {
                             // 贴最近的左右边，动画滑过去再吸附露一半
                             withAnimation(.easeInOut(duration: 0.25)) {
                                 buttonX = Double(
-                                             x < geo.size.width / 2
-                                            ? 40 : geo.size.width - 40)
+                                    x < geo.size.width / 2
+                                        ? 40 : geo.size.width - 40)
                                 buttonY = Double(y)
                                 dragStart = nil
                                 drag = .zero
