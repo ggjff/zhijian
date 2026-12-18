@@ -728,7 +728,8 @@ struct AnswerDetailView: View {
         } else {
             store.add(answerID: currentID,
                       title: shareTitle(answer),
-                      authorName: answer.author?.name ?? "")
+                      authorName: answer.author?.name ?? "",
+                      thumbnail: answer.thumbnail)
             session.showToast("已加入浮窗")
         }
     }

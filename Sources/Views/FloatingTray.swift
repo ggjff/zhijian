@@ -6,6 +6,8 @@ struct TrayItem: Codable, Identifiable, Equatable {
     let answerID: String
     let title: String
     let authorName: String
+    /// 回答封面图（列表缩略图预览；旧条目无此字段）。
+    let thumbnail: String?
     let addedAt: Date
 }
 
@@ -34,11 +36,12 @@ final class FloatingTrayStore {
     /// 加入浮窗（已在则移到最前），返回是否新加入。
     @discardableResult
     func add(answerID: String, title: String,
-             authorName: String) -> Bool {
+             authorName: String, thumbnail: String? = nil) -> Bool {
         let existed = contains(answerID: answerID)
         items.removeAll { $0.answerID == answerID }
         items.insert(TrayItem(answerID: answerID, title: title,
                               authorName: authorName,
+                              thumbnail: thumbnail,
                               addedAt: Date()), at: 0)
         save()
         return !existed
@@ -176,16 +179,31 @@ struct FloatingTrayPanel: View {
                                     context: nil))
                         }
                     } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.title)
-                                .font(.subheadline)
-                                .foregroundStyle(.primary)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                            if !item.authorName.isEmpty {
-                                Text("\(item.authorName)的回答")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                        HStack(spacing: 10) {
+                            if let thumb = item.thumbnail,
+                               !thumb.isEmpty,
+                               let url = URL(string: thumb) {
+                                AsyncImage(url: url) { image in
+                                    image.resizable()
+                                        .scaledToFill()
+                                } placeholder: {
+                                    Color.secondary.opacity(0.15)
+                                }
+                                .frame(width: 64, height: 48)
+                                .clipShape(RoundedRectangle(
+                                    cornerRadius: 6))
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.title)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                                if !item.authorName.isEmpty {
+                                    Text("\(item.authorName)的回答")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                         }
                         .contentShape(Rectangle())
