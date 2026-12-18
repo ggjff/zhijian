@@ -273,117 +273,14 @@ struct AnswerDetailView: View {
             Divider()
             GeometryReader { geo in
             ZStack {
-                // 原生横向分页：每页一整屏宽，系统分页吸附、
-                // 跟手回弹；页内独立纵向滚动，长回答在自己
-                // 页里上下滚，与翻页手势天然不打架。
-                ScrollView(.horizontal) {
-                    LazyHStack(spacing: 0) {
-                        ForEach(Array(ids.enumerated()),
-                                id: \.1) { i, id in
-                            ScrollViewReader { proxy in
-                            ScrollView {
-                                VStack(spacing: 0) {
-                                    AnswerSectionView(
-                                        answerID: id,
-                                        pageText: ids.count > 1
-                                            ? (total > 0
-                                                ? "\(i + 1) / \(total)"
-                                                : "第 \(i + 1) 个回答")
-                                            : nil,
-                                        onLoaded: { answer in
-                                            handleLoaded(
-                                                id: id,
-                                                answer: answer)
-                                        })
-                                    Spacer(minLength: 0)
-                                    // 评论接在正文下面：成为当前页
-                                    // 后插入并保留，相邻预载页不拉，
-                                    // 翻回去不重拉、页高不塌。
-                                    if visitedIDs.contains(id) {
-                                        InlineCommentsView(
-                                            resource: .answers,
-                                            resourceID: id,
-                                            totalCount:
-                                                currentAnswer?.id == id
-                                                ? currentAnswer?
-                                                    .commentCount ?? 0
-                                                : 0,
-                                            contentAuthorID:
-                                                authorIDs[id])
-                                        .id("comments-\(id)")
-                                    }
-                                    if isEnd,
-                                       i == ids.count - 1,
-                                       ids.count > 1 {
-                                        Text("已经是最后一个回答")
-                                            .font(.caption)
-                                            .foregroundStyle(
-                                                .secondary)
-                                            .frame(
-                                                maxWidth: .infinity)
-                                            .padding(.vertical, 24)
-                                    }
-                                }
-                                .padding(.bottom, 72)
-                                .frame(minHeight: geo.size.height,
-                                       alignment: .top)
-                            }
-                            .containerRelativeFrame(.horizontal)
-                            .id(id)
-                            .onScrollGeometryChange(
-                                for: CGFloat.self
-                            ) { geometry in
-                                geometry.contentOffset.y
-                            } action: { oldY, offsetY in
-                                pageOffsets[id] = offsetY
-                                guard i == index else { return }
-                                // 上滑展开标题，下滑折叠
-                                let delta = offsetY - oldY
-                                if delta > 24, titleCollapsed {
-                                    titleCollapsed = false
-                                } else if delta < -24,
-                                          !titleCollapsed {
-                                    titleCollapsed = true
-                                }
-                            }
-                            .onChange(of: commentsScrollTrigger) {
-                                _, _ in
-                                guard i == index else { return }
-                                withAnimation {
-                                    proxy.scrollTo(
-                                        "comments-\(id)",
-                                        anchor: .top)
-                                }
-                                // 布局落定后再校准一次到评论开头
-                                DispatchQueue.main.asyncAfter(
-                                    deadline: .now() + 0.35) {
-                                    withAnimation {
-                                        proxy.scrollTo(
-                                            "comments-\(id)",
-                                            anchor: .top)
-                                    }
-                                }
-                            }
-                            }
-                        }
-                    }
-                    .scrollTargetLayout()
-                }
-                .scrollTargetBehavior(.paging)
-                .scrollPosition(id: $pageID, anchor: .leading)
-                .scrollIndicators(.hidden)
-                // 左边缘 28pt 内的右滑留给系统返回，
-                // 分页滚动不抢这个区域的触摸。
-                .overlay(EdgePopPriorityView()
-                    .frame(width: 0, height: 0))
-                .onChange(of: pageID) { _, newID in
-                    // 翻页落定后同步当前段（浮动胶囊/历史/预载）。
-                    if let newID,
-                       let pos = ids.firstIndex(of: newID),
-                       pos != index {
-                        index = pos
-                        visitedIDs.insert(newID)
-                    }
+                // UIPageViewController 分页（学 zhihu++swift）：
+                // 只建当前与相邻页，翻页手势等系统边缘返回
+                // 手势失败后生效，右滑返回与翻页共存。
+                AnswerPagerView(ids: ids, index: $index) { id, i in
+                    AnyView(pageContent(id: id, i: i,
+                                        height: geo.size.height)
+                        .environment(session)
+                        .environment(\.pushRoute, push))
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -476,6 +373,7 @@ struct AnswerDetailView: View {
             if pageID != currentID {
                 pageID = currentID
             }
+            visitedIDs.insert(currentID)
             refreshCurrentState()
             if let answer = currentAnswer {
                 recordHistory(answer)
@@ -493,6 +391,71 @@ struct AnswerDetailView: View {
         // 赞同/收藏状态同步回缓存，滚回来不回退
         .onChange(of: voted) { _, _ in syncCacheState() }
         .onChange(of: collected) { _, _ in syncCacheState() }
+    }
+
+    @ViewBuilder
+    private func pageContent(id: String, i: Int,
+                             height: CGFloat) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    AnswerSectionView(
+                        answerID: id,
+                        pageText: ids.count > 1
+                            ? (total > 0
+                                ? "\(i + 1) / \(total)"
+                                : "第 \(i + 1) 个回答")
+                            : nil,
+                        onLoaded: { answer in
+                            handleLoaded(id: id, answer: answer)
+                        })
+                    Spacer(minLength: 0)
+                    if visitedIDs.contains(id) {
+                        InlineCommentsView(
+                            resource: .answers,
+                            resourceID: id,
+                            totalCount: currentAnswer?.id == id
+                                ? currentAnswer?.commentCount ?? 0 : 0,
+                            contentAuthorID: authorIDs[id])
+                        .id("comments-\(id)")
+                    }
+                    if isEnd, i == ids.count - 1, ids.count > 1 {
+                        Text("已经是最后一个回答")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 24)
+                    }
+                }
+                .padding(.bottom, 72)
+                .frame(minHeight: height, alignment: .top)
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y
+            } action: { oldY, offsetY in
+                pageOffsets[id] = offsetY
+                guard i == index else { return }
+                let delta = offsetY - oldY
+                if delta > 24, titleCollapsed {
+                    titleCollapsed = false
+                } else if delta < -24, !titleCollapsed {
+                    titleCollapsed = true
+                }
+            }
+            .onChange(of: commentsScrollTrigger) { _, _ in
+                guard i == index else { return }
+                withAnimation {
+                    proxy.scrollTo("comments-\(id)", anchor: .top)
+                }
+                DispatchQueue.main.asyncAfter(
+                    deadline: .now() + 0.35) {
+                    withAnimation {
+                        proxy.scrollTo("comments-\(id)",
+                                       anchor: .top)
+                    }
+                }
+            }
+        }
     }
 
     /// 自绘顶部栏：只显示问题标题（返回靠左边缘右滑），标题可多行向下展开，
@@ -1587,5 +1550,146 @@ struct EdgePopPriorityView: UIViewRepresentable {
             ancestor = current.superview
         }
         return nil
+    }
+}
+
+// MARK: - UIPageViewController 回答分页
+struct AnswerPagerView: UIViewControllerRepresentable {
+    let ids: [String]
+    @Binding var index: Int
+    let page: (String, Int) -> AnyView
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIViewController(context: Context)
+        -> UIPageViewController {
+        let vc = UIPageViewController(
+            transitionStyle: .scroll,
+            navigationOrientation: .horizontal)
+        vc.dataSource = context.coordinator
+        vc.delegate = context.coordinator
+        vc.view.backgroundColor = .systemBackground
+        if ids.indices.contains(index) {
+            vc.setViewControllers(
+                [context.coordinator.controller(at: index)],
+                direction: .forward, animated: false)
+        }
+        DispatchQueue.main.async {
+            context.coordinator.establishEdgePrecedence(vc)
+        }
+        return vc
+    }
+
+    func updateUIViewController(_ vc: UIPageViewController,
+                                context: Context) {
+        context.coordinator.parent = self
+        context.coordinator.establishEdgePrecedence(vc)
+        guard let visible = vc.viewControllers?.first
+                as? AnswerPageHost,
+              !context.coordinator.transitioning,
+              ids.indices.contains(index),
+              visible.answerID != ids[index] else { return }
+        vc.setViewControllers(
+            [context.coordinator.controller(at: index)],
+            direction: .forward, animated: false)
+    }
+
+    final class Coordinator: NSObject,
+        UIPageViewControllerDataSource,
+        UIPageViewControllerDelegate {
+        var parent: AnswerPagerView
+        var transitioning = false
+        private var hosts: [String: AnswerPageHost] = [:]
+        private weak var relatedNav: UINavigationController?
+        private weak var relatedPan: UIPanGestureRecognizer?
+
+        init(_ parent: AnswerPagerView) { self.parent = parent }
+
+        func controller(at i: Int) -> AnswerPageHost {
+            let id = parent.ids[i]
+            if let cached = hosts[id] {
+                cached.rootView = parent.page(id, i)
+                return cached
+            }
+            let host = AnswerPageHost(
+                answerID: id, rootView: parent.page(id, i))
+            host.view.backgroundColor = .systemBackground
+            hosts[id] = host
+            return host
+        }
+
+        func establishEdgePrecedence(
+            _ vc: UIPageViewController) {
+            guard let scroll = vc.view.subviews
+                    .compactMap({ $0 as? UIScrollView }).first,
+                  let nav = vc.navigationController,
+                  let pop = nav.interactivePopGestureRecognizer
+            else { return }
+            let pan = scroll.panGestureRecognizer
+            guard relatedNav !== nav || relatedPan !== pan
+            else { return }
+            if nav.viewControllers.count > 1 {
+                pop.isEnabled = true
+            }
+            pan.require(toFail: pop)
+            if #available(iOS 26.0, *),
+               let contentPop =
+                   nav.interactiveContentPopGestureRecognizer {
+                pan.require(toFail: contentPop)
+            }
+            relatedNav = nav
+            relatedPan = pan
+        }
+
+        func pageViewController(
+            _ vc: UIPageViewController,
+            viewControllerBefore viewController: UIViewController
+        ) -> UIViewController? {
+            guard let host = viewController as? AnswerPageHost,
+                  let i = parent.ids.firstIndex(of: host.answerID),
+                  i > 0 else { return nil }
+            return controller(at: i - 1)
+        }
+
+        func pageViewController(
+            _ vc: UIPageViewController,
+            viewControllerAfter viewController: UIViewController
+        ) -> UIViewController? {
+            guard let host = viewController as? AnswerPageHost,
+                  let i = parent.ids.firstIndex(of: host.answerID),
+                  i + 1 < parent.ids.count else { return nil }
+            return controller(at: i + 1)
+        }
+
+        func pageViewController(
+            _ vc: UIPageViewController,
+            willTransitionTo pending: [UIViewController]) {
+            transitioning = true
+        }
+
+        func pageViewController(
+            _ vc: UIPageViewController,
+            didFinishAnimating finished: Bool,
+            previousViewControllers: [UIViewController],
+            transitionCompleted completed: Bool) {
+            transitioning = false
+            guard completed,
+                  let host = vc.viewControllers?.first
+                      as? AnswerPageHost,
+                  let i = parent.ids.firstIndex(
+                      of: host.answerID) else { return }
+            parent.index = i
+        }
+    }
+}
+
+final class AnswerPageHost: UIHostingController<AnyView> {
+    let answerID: String
+    init(answerID: String, rootView: AnyView) {
+        self.answerID = answerID
+        super.init(rootView: rootView)
+    }
+    @MainActor required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 }
