@@ -317,6 +317,22 @@ struct ProfileView: View {
                         cards[i].pinContent = c
                     }
                 }
+                if cards[i].thumbnail == nil,
+                   !cards[i].hasVideo {
+                    let imgs = await session.api
+                        .pinWebImages(id: rawID)
+                    if let first = imgs.first {
+                        cards[i].thumbnail = first
+                        if cards[i].pinContent?.contains(
+                            "<img") != true {
+                            cards[i].pinContent =
+                                (cards[i].pinContent ?? "")
+                                + imgs.map {
+                                    "<p><img src=\"\($0)\"></p>"
+                                }.joined()
+                        }
+                    }
+                }
             }
             if first {
                 pinCards = cards
