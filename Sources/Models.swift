@@ -793,7 +793,11 @@ struct RawFeedTarget: Decodable, Sendable {
 
         enum CodingKeys: String, CodingKey {
             case type, content, thumbnail, url, video, zvideo, cover
-            case title, name, playlist
+            case title, name, playlist, image
+            case thumbnailURL = "thumbnail_url"
+            case imageURL = "image_url"
+            case originalURL = "original_url"
+            case videoURL = "video_url"
             case ownText = "own_text"
             case videoID = "video_id"
             case zvideoID = "zvideo_id"
@@ -807,8 +811,10 @@ struct RawFeedTarget: Decodable, Sendable {
             // 不是 zvideo id，不再当视频标识。
             content = c.string(.content)
             ownText = c.string(.ownText)
-            thumbnail = c.string(.thumbnail)
-            url = c.string(.url)
+            thumbnail = c.string(.thumbnail) ?? c.string(.thumbnailURL)
+                ?? c.string(.imageURL)
+            url = c.string(.url) ?? c.string(.originalURL)
+                ?? c.string(.image)
             explicitVideoID = c.flexID(.videoID) ?? c.flexID(.zvideoID)
             cover = c.string(.cover) ?? c.string(.coverURL)
             title = c.string(.title)
@@ -847,6 +853,10 @@ struct RawFeedTarget: Decodable, Sendable {
             if streams.isEmpty, isVideoType, let url,
                Self.isDirectStreamURL(url) {
                 streams = [VideoStream(url: url)]
+            }
+            if streams.isEmpty, let vu = c.string(.videoURL),
+               Self.isDirectStreamURL(vu) {
+                streams = [VideoStream(url: vu)]
             }
         }
 

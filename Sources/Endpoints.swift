@@ -616,10 +616,13 @@ extension APIClient {
     /// 返回形状按 RawFeedTarget 容错解析（content segment 数组）。
     func pin(id: String) async throws -> RawFeedTarget {
         do {
-            return try await get(ZhihuURL.v4("/pins/\(id)"))
+            return try await get(ZhihuURL.v4("/pins/\(id)", [
+                ("include", "content,thumbnail,comment_count,like_count,voteup_count,created_time,author,reaction"),
+            ]))
         } catch let e as APIError where e.isRiskControl {
-            return try await get(ZhihuURL.v4("/pins/\(id)"),
-                                 auth: .guest)
+            return try await get(ZhihuURL.v4("/pins/\(id)", [
+                ("include", "content,thumbnail,comment_count,like_count,voteup_count,created_time,author,reaction"),
+            ]), auth: .guest)
         }
     }
 
