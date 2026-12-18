@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "170",
+      "buildVersion": "172",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.31/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.31",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.33/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.33",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1488903,
-      "version": "1.1.31",
-      "versionDate": "2026-12-18T10:38:45Z",
+      "size": 1487117,
+      "version": "1.1.33",
+      "versionDate": "2026-12-18T10:50:14Z",
       "versions": [
+        {
+          "version": "1.1.33",
+          "buildVersion": "172",
+          "date": "2026-12-18T10:50:14Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.33/Zhijian.ipa",
+          "size": 1487117,
+          "localizedDescription": "- 回答翻页换 UIPageViewController：只建相邻页，右滑返回与翻页共存，修问题页点回答闪退"
+        },
         {
           "version": "1.1.31",
           "buildVersion": "170",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.2/Zhijian.ipa",
           "size": 1455478,
           "localizedDescription": "- 关闭卡片视图时，设置里的注释也用小字灰字"
-        },
-        {
-          "version": "1.1.0",
-          "buildVersion": "139",
-          "date": "2026-12-18T00:54:14Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.0/Zhijian.ipa",
-          "size": 1453502,
-          "localizedDescription": "- 版本号升至 1.1.0\n- 浮窗按钮去掉数量角标"
         }
       ]
     }
