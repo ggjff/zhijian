@@ -729,9 +729,22 @@ struct AnswerDetailView: View {
             store.add(answerID: currentID,
                       title: shareTitle(answer),
                       authorName: answer.author?.name ?? "",
-                      thumbnail: answer.thumbnail)
+                      thumbnail: answer.thumbnail
+                          ?? Self.firstImageURL(in: answer.content))
             session.showToast("已加入浮窗")
         }
+    }
+
+    /// 正文里第一张图（详情接口 thumbnail 为空时的兜底）。
+    private static func firstImageURL(in html: String) -> String? {
+        for attr in ["data-original", "data-actualsrc", "src"] {
+            if let r = html.range(of: "\(attr)=\""),
+               let end = html[r.upperBound...].firstIndex(of: "\"") {
+                let url = String(html[r.upperBound..<end])
+                if url.hasPrefix("http") { return url }
+            }
+        }
+        return nil
     }
 
     private func answerURL(_ answer: Answer) -> String {
