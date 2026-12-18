@@ -218,22 +218,25 @@ struct AnswerDetailView: View {
         if let context, !context.answerIDs.isEmpty {
             // 去重：重复 id 会让分页 ForEach 崩溃
             var seen = Set<String>()
-            let uniqueIDs = context.answerIDs.filter {
-                seen.insert($0).inserted
+            var uniqueIDs = context.answerIDs.filter {
+                !$0.isEmpty && seen.insert($0).inserted
             }
+            if uniqueIDs.isEmpty { uniqueIDs = [answerID] }
+            if !uniqueIDs.contains(answerID) {
+                uniqueIDs.insert(answerID, at: min(
+                    max(context.index, 0), uniqueIDs.count))
+            }
+            let startIndex = uniqueIDs.firstIndex(of: answerID)
+                ?? min(max(context.index, 0), uniqueIDs.count - 1)
             _ids = State(initialValue: uniqueIDs)
-            _index = State(initialValue:
-                min(max(context.index, 0), uniqueIDs.count - 1))
+            _index = State(initialValue: startIndex)
             _offset = State(initialValue: context.loadedCount > 0
                 ? context.loadedCount : context.answerIDs.count)
             _isEnd = State(initialValue: context.isEnd)
             _sequenceReady = State(initialValue: true)
-            _pageID = State(initialValue:
-                uniqueIDs[min(max(context.index, 0),
-                              uniqueIDs.count - 1)])
+            _pageID = State(initialValue: uniqueIDs[startIndex])
             _visitedIDs = State(initialValue: [
-                uniqueIDs[min(max(context.index, 0),
-                              uniqueIDs.count - 1)]
+                uniqueIDs[startIndex]
             ])
         } else {
             _ids = State(initialValue: [answerID])
