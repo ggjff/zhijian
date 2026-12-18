@@ -307,6 +307,12 @@ struct ProfileView: View {
                         cards[i].thumbnail = rich.thumbnail
                     }
                     if rich.hasVideo { cards[i].hasVideo = true }
+                    if !rich.videoStreams.isEmpty {
+                        cards[i].videoStreams = rich.videoStreams
+                    }
+                    if let vid = rich.videoID {
+                        cards[i].videoID = vid
+                    }
                     if let c = rich.pinContent, !c.isEmpty {
                         cards[i].pinContent = c
                     }

@@ -279,48 +279,58 @@ struct FeedCardRow: View {
         if card.kind == .video {
             videoCard
         } else {
-            Button {
-                open()
-            } label: {
             VStack(alignment: .leading, spacing: 8) {
-                if let action = card.actionText, !action.isEmpty {
-                    Text(action)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        titleView
-                        if !card.excerpt.isEmpty {
-                            Text(card.excerpt)
-                                .font(.subheadline)
+                Button {
+                    open()
+                } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let action = card.actionText,
+                           !action.isEmpty {
+                            Text(action)
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
-                                .lineLimit(3)
-                                .multilineTextAlignment(.leading)
+                                .lineLimit(1)
                         }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    if let thumb = card.thumbnail, let u = URL(string: thumb) {
-                        AsyncImage(url: u) { phase in
-                            switch phase {
-                            case .success(let image):
-                                image.resizable().scaledToFill()
-                            default:
-                                Color.secondary.opacity(0.12)
+                        HStack(alignment: .top, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                titleView
+                                if !card.excerpt.isEmpty {
+                                    Text(card.excerpt)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(3)
+                                        .multilineTextAlignment(.leading)
+                                }
+                            }
+                            .frame(maxWidth: .infinity,
+                                   alignment: .leading)
+                            if let thumb = card.thumbnail,
+                               card.videoStreams.isEmpty,
+                               card.videoID == nil,
+                               let u = URL(string: thumb) {
+                                AsyncImage(url: u) { phase in
+                                    switch phase {
+                                    case .success(let image):
+                                        image.resizable().scaledToFill()
+                                    default:
+                                        Color.secondary.opacity(0.12)
+                                    }
+                                }
+                                .frame(width: 96, height: 72)
+                                .clipShape(RoundedRectangle(
+                                    cornerRadius: 8))
                             }
                         }
-                        .frame(width: 96, height: 72)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .overlay {
-                            if card.kind == .video || card.hasVideo {
-                                Image(systemName: "play.circle.fill")
-                                    .font(.title2)
-                                    .foregroundStyle(.white.opacity(0.92))
-                                    .shadow(radius: 4)
-                            }
-                        }
                     }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if !card.videoStreams.isEmpty
+                    || card.videoID != nil {
+                    InlineVideoView(videoID: card.videoID,
+                                    streams: card.videoStreams,
+                                    cover: card.thumbnail,
+                                    title: nil)
                 }
                 footer
             }
@@ -338,9 +348,6 @@ struct FeedCardRow: View {
                         .padding(.horizontal, 16)
                 }
             }
-            .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
         }
     }
 
