@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "143",
+      "buildVersion": "146",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.4/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.4",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.7/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.7",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1456885,
-      "version": "1.1.4",
-      "versionDate": "2026-12-18T01:51:49Z",
+      "size": 1456759,
+      "version": "1.1.7",
+      "versionDate": "2026-12-18T02:21:12Z",
       "versions": [
+        {
+          "version": "1.1.7",
+          "buildVersion": "146",
+          "date": "2026-12-18T02:21:12Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.7/Zhijian.ipa",
+          "size": 1456759,
+          "localizedDescription": "- 修复浮窗列表缩略图不显示（详情接口未请求封面图，改从正文取第一张图兜底）"
+        },
         {
           "version": "1.1.4",
           "buildVersion": "143",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.53/Zhijian.ipa",
           "size": 1420124,
           "localizedDescription": "- 返回按钮拖动松手不再误触发返回，只有点击才返回\n- 我的页去掉卡片改空白底分割线，banner 占满屏宽顶到顶部\n- 首页信息流分割线改实线\n- 外观设置改「卡片视图」开关控制首页/我的页样式\n- 回答页长标题上滑展开、下滑折叠"
-        },
-        {
-          "version": "1.0.50",
-          "buildVersion": "122",
-          "date": "2026-12-17T10:00:35Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.50/Zhijian.ipa",
-          "size": 1415904,
-          "localizedDescription": "- 关注页单页拉取量加大到 50 条\n- 返回按钮拖动改全局坐标+同步手势，更跟手\n- 回答页关掉标题栏右滑返回，只用浮动按钮返回\n- 返回按钮改液态玻璃（iOS 26+；低版本用底色，与评论悬浮胶囊一致）\n- 评论区答主评论加「答主」标记（含楼中楼）"
         }
       ]
     }
