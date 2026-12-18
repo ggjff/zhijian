@@ -940,6 +940,7 @@ struct ArticleDetailView: View {
     /// 收藏浮窗显示的夹名；nil 不显示，3 秒自动消失
     @State private var collectPopupName: String?
     @State private var collectPopupTask: Task<Void, Never>?
+    @State private var scrollToComments = 0
 
     private var articleNavTitle: String {
         if let title = article?.title, !title.isEmpty {
