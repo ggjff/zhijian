@@ -252,3 +252,96 @@ struct AccentPressStyle: ButtonStyle {
                              ? Theme.accent : Color.primary)
     }
 }
+
+
+/// 卡片视图开关（设置「卡片视图」，与首页/我的页共用）：
+/// card = 分组灰底 + 圆角卡片行；其余 = 空白底 + 实线分割。
+struct CardPageBackground: ViewModifier {
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
+    func body(content: Content) -> some View {
+        content.background(homeListStyle == "card"
+                           ? Theme.pageBackground
+                           : Color(uiColor: .systemBackground))
+    }
+}
+
+/// 列表页统一：plain 列表 + 跟随卡片开关的页底色。
+struct CardListStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .modifier(CardPageBackground())
+    }
+}
+
+/// 普通内容行：卡片时圆角 12 卡底、行内边距 6/16、隐藏分隔线；
+/// 非卡片时空白底、系统实线分隔。行内原有纵向 padding 保留，
+/// 卡片时再补 8，接近信息流卡片的 14 内边距。
+struct CardRowStyle: ViewModifier {
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
+    @AppStorage("otherListsFollowCard")
+    private var otherListsFollowCard = true
+    private var isCard: Bool {
+        homeListStyle == "card" && otherListsFollowCard
+    }
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, isCard ? 14 : 0)
+            .padding(.vertical, isCard ? 8 : 0)
+            .background {
+                if isCard {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Theme.cardBackground)
+                }
+            }
+            .listRowInsets(isCard
+                           ? EdgeInsets(top: 6, leading: 16,
+                                        bottom: 6, trailing: 16)
+                           : EdgeInsets(top: 0, leading: 16,
+                                        bottom: 0, trailing: 16))
+            .listRowSeparator(isCard ? .hidden : .automatic)
+            .listRowBackground(Color.clear)
+    }
+}
+
+/// FeedCardRow 行（卡片底/实线已在行内）：只管行内边距与分隔，
+/// 非卡片时内边距为零（行内自带 16 横向 padding 与底部分割线）。
+struct FeedCardRowStyle: ViewModifier {
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
+    @AppStorage("otherListsFollowCard")
+    private var otherListsFollowCard = true
+    private var isCard: Bool {
+        homeListStyle == "card" && otherListsFollowCard
+    }
+    func body(content: Content) -> some View {
+        content
+            .listRowInsets(isCard
+                           ? EdgeInsets(top: 6, leading: 16,
+                                        bottom: 6, trailing: 16)
+                           : EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+}
+
+extension View {
+    func cardPageBackground() -> some View {
+        modifier(CardPageBackground())
+    }
+    func cardListStyle() -> some View {
+        modifier(CardListStyle())
+    }
+    func cardRowStyle() -> some View {
+        modifier(CardRowStyle())
+    }
+    func feedCardRowStyle() -> some View {
+        modifier(FeedCardRowStyle())
+    }
+    /// 加载更多/空状态等非内容行：不进卡片、不留分隔线。
+    func plainListRow() -> some View {
+        self.listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+}
