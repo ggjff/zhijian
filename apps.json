@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "160",
+      "buildVersion": "163",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.21/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.21",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.24/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.24",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1481082,
-      "version": "1.1.21",
-      "versionDate": "2026-12-18T09:09:20Z",
+      "size": 1487362,
+      "version": "1.1.24",
+      "versionDate": "2026-12-18T09:25:30Z",
       "versions": [
+        {
+          "version": "1.1.24",
+          "buildVersion": "163",
+          "date": "2026-12-18T09:25:30Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.24/Zhijian.ipa",
+          "size": 1487362,
+          "localizedDescription": "- 想法图片补缩略图（图片段形状容错）\n- 收藏/搜索列表同样补图片缩略图，收藏想法视频列表内直接播"
+        },
         {
           "version": "1.1.21",
           "buildVersion": "160",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.61/Zhijian.ipa",
           "size": 1453055,
           "localizedDescription": "- 「我的」页与设置页相似选项归为一个卡片（长按不感兴趣与记录/显示一组），注释作组尾注\n- 内容页过滤开关去掉图标，与其它设置统一\n- 外观里正文字号预览改与其它注释同格式，不再单独成卡\n- 新增浮窗：回答页右下角胶囊「更多」里加入浮窗暂存，全局浮窗按钮（带数量角标、可拖动）点开列表重看，支持清空/删除，重启保留"
-        },
-        {
-          "version": "1.0.59",
-          "buildVersion": "131",
-          "date": "2026-12-17T15:01:38Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.59/Zhijian.ipa",
-          "size": 1437234,
-          "localizedDescription": "- 默认收藏夹选择移到「我的收藏夹」页面顶部（设置里不再单设收藏入口）\n- 设置「通用」里存储与关于直接展开，不再套一层页面\n- 卡片视图开启时评论也改卡片（评论页与正文下方内嵌评论）\n- 卡片视图开启时设置页与「我的」页每行单独成卡，不再整组卡片加实线分割"
         }
       ]
     }
