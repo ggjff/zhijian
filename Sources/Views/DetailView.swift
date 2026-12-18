@@ -354,7 +354,10 @@ struct AnswerDetailView: View {
         }
         .background(Theme.pageBackground)
         .toolbarVisibility(.hidden, for: .navigationBar)
-        // 系统右划返回：跟手视差、露出上一页（自绘位移会露白底）
+        // 系统右划返回：跟手视差、露出上一页（自绘位移会露白底）。
+        // 隐藏导航栏时系统默认禁用边缘返回，必须挂这个桥接恢复，
+        // 否则翻页手势等一个永远不开始的手势失败，右滑无反应。
+        .enableInteractivePop()
         .toolbarVisibility(.hidden, for: .tabBar)
         .task {
             refreshCurrentState()
