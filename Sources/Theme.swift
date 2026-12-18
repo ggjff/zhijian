@@ -289,7 +289,7 @@ struct CardRowStyle: ViewModifier {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, isCard ? 14 : 0)
-            .padding(.vertical, isCard ? 8 : 0)
+            .padding(.vertical, 8)
             .background {
                 if isCard {
                     RoundedRectangle(cornerRadius: 12)

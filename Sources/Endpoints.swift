@@ -206,6 +206,24 @@ extension APIClient {
         }
     }
 
+    /// 正文 HTML 里第一张图（列表缩略图兜底）。
+    static func firstImageURL(in html: String?) -> String? {
+        guard let html,
+              let r = html.range(of: "<img") else { return nil }
+        let tail = html[r.lowerBound...]
+        for attr in ["src=\"", "data-original=\"", "src='"] {
+            if let a = tail.range(of: attr) {
+                let rest = tail[a.upperBound...]
+                let quote: Character = attr.hasSuffix("'") ? "'" : "\""
+                if let end = rest.firstIndex(of: quote) {
+                    let u = String(rest[..<end])
+                    if u.hasPrefix("http") { return u }
+                }
+            }
+        }
+        return nil
+    }
+
     static func normalize(_ item: RawFeedItem, rank: Int,
                           tab: FeedTab) -> FeedCard? {
         guard let t = item.target else { return nil }
@@ -218,6 +236,8 @@ extension APIClient {
         card.voteCount = max(t.voteupCount, t.likeCount)
         card.commentCount = t.commentCount
         card.thumbnail = t.thumbnail ?? t.imageURL ?? t.imageArea?.url
+            ?? firstImageURL(in: t.contentText)
+            ?? firstImageURL(in: t.excerpt)
         card.createdTime = t.createdTime != 0 ? t.createdTime : t.created
 
         switch t.type {
@@ -250,6 +270,10 @@ extension APIClient {
             if card.thumbnail == nil {
                 card.thumbnail = segments
                     .first(where: { $0.videoCover != nil })?.videoCover
+                    ?? segments.first(where: {
+                        $0.type == "image"
+                    }).flatMap { $0.url ?? $0.thumbnail }
+                    ?? firstImageURL(in: card.pinContent)
             }
         case "zvideo", "video":
             card.kind = .video
@@ -606,6 +630,7 @@ extension APIClient {
         let encoded = key.addingPercentEncoding(
             withAllowedCharacters: .urlPathAllowed) ?? key
         let url = ZhihuURL.v4("/members/\(encoded)/pins", [
+            ("include", "data[*].content,thumbnail,comment_count,like_count,voteup_count,created_time,author"),
             ("limit", "20"), ("offset", String(offset)),
         ])
         do {
@@ -632,7 +657,11 @@ extension APIClient {
         if card.thumbnail == nil {
             card.thumbnail = segments
                 .first(where: { $0.videoCover != nil })?.videoCover
+                ?? segments.first(where: {
+                    $0.type == "image"
+                }).flatMap { $0.url ?? $0.thumbnail }
                 ?? segments.first(where: { $0.thumbnail != nil })?.thumbnail
+                ?? firstImageURL(in: card.pinContent)
         }
         return card
     }
