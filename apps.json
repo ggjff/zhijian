@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "163",
+      "buildVersion": "168",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.24/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.24",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.29/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.29",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1487362,
-      "version": "1.1.24",
-      "versionDate": "2026-12-18T09:25:30Z",
+      "size": 1488715,
+      "version": "1.1.29",
+      "versionDate": "2026-12-18T10:00:19Z",
       "versions": [
+        {
+          "version": "1.1.29",
+          "buildVersion": "168",
+          "date": "2026-12-18T10:00:19Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.29/Zhijian.ipa",
+          "size": 1488715,
+          "localizedDescription": "- 想法图片从网页兜底取图补缩略图\n- 修复问题页点回答闪退（回答序列去重）"
+        },
         {
           "version": "1.1.24",
           "buildVersion": "163",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.64/Zhijian.ipa",
           "size": 1456024,
           "localizedDescription": "- 浮窗按钮全局显示（回答/问题/收藏夹等页也可随时打开，设置二级页不显示），平时吸附屏幕边缘只露一半，拖动严格跟手，松手贴边吸回\n- 回答页胶囊「更多」菜单按浮窗、收藏、赞同、分享排序，去掉复制链接"
-        },
-        {
-          "version": "1.0.61",
-          "buildVersion": "133",
-          "date": "2026-12-17T15:30:25Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.61/Zhijian.ipa",
-          "size": 1453055,
-          "localizedDescription": "- 「我的」页与设置页相似选项归为一个卡片（长按不感兴趣与记录/显示一组），注释作组尾注\n- 内容页过滤开关去掉图标，与其它设置统一\n- 外观里正文字号预览改与其它注释同格式，不再单独成卡\n- 新增浮窗：回答页右下角胶囊「更多」里加入浮窗暂存，全局浮窗按钮（带数量角标、可拖动）点开列表重看，支持清空/删除，重启保留"
         }
       ]
     }
