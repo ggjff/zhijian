@@ -487,10 +487,16 @@ struct InlineCommentsView: View {
                 }
             }
         }
-        .onAppear {
+        // 相邻页在翻页器里已建好但还没露出来，onAppear 不一定触发；
+        // 用 task 在视图进层级时就开始拉，翻过去评论已加载。
+        .task {
             guard !started else { return }
             started = true
-            Task { await load(first: true) }
+            await load(first: true)
+            // 被取消（页面被回收）且没拉到数据时允许下次重试
+            if comments.isEmpty, error == nil {
+                started = false
+            }
         }
     }
 

@@ -413,7 +413,10 @@ struct AnswerDetailView: View {
                             handleLoaded(id: id, answer: answer)
                         })
                     Spacer(minLength: 0)
-                    if visitedIDs.contains(id) {
+                    // 当前页 + 左右相邻页都建评论区并预加载，
+                    // 翻过去评论已在，不用等当页才开始拉
+                    if visitedIDs.contains(id)
+                        || abs(i - index) <= 1 {
                         InlineCommentsView(
                             resource: .answers,
                             resourceID: id,
