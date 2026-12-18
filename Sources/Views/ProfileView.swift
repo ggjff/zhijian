@@ -18,6 +18,9 @@ struct ProfileView: View {
     @State private var articlesEnd = false
     @State private var pinsEnd = false
     @State private var loading = false
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
+    @AppStorage("otherListsFollowCard")
+    private var otherListsFollowCard = true
 
     var body: some View {
         Group {
@@ -25,6 +28,10 @@ struct ProfileView: View {
                 List {
                     Section {
                         header(member)
+                            .listRowInsets(EdgeInsets(
+                                top: 0, leading: 16,
+                                bottom: 0, trailing: 16))
+                            .plainListRow()
                     }
                     Section {
                         Picker("内容", selection: $tab) {
@@ -33,7 +40,10 @@ struct ProfileView: View {
                             Text("想法").tag(2)
                         }
                         .pickerStyle(.segmented)
-                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(
+                            top: 6, leading: 16,
+                            bottom: 6, trailing: 16))
+                        .plainListRow()
                         if tab == 0 {
                             ForEach(answers) { answer in
                                 Button {
@@ -53,6 +63,7 @@ struct ProfileView: View {
                                     }
                                 }
                                 .buttonStyle(.plain)
+                                .cardRowStyle()
                                 .onAppear {
                                     if answer.id == answers.last?.id {
                                         Task { await loadAnswers(first: false) }
@@ -62,6 +73,7 @@ struct ProfileView: View {
                             if answers.isEmpty && !loading {
                                 EmptyStateView(text: "暂无回答")
                                     .frame(height: 120)
+                                    .plainListRow()
                             }
                         } else if tab == 1 {
                             ForEach(articles) { article in
@@ -89,6 +101,7 @@ struct ProfileView: View {
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                .cardRowStyle()
                                 .onAppear {
                                     if article.id == articles.last?.id {
                                         Task { await loadArticles(first: false) }
@@ -98,10 +111,13 @@ struct ProfileView: View {
                             if articles.isEmpty && !loading {
                                 EmptyStateView(text: "暂无文章")
                                     .frame(height: 120)
+                                    .plainListRow()
                             }
                         } else {
                             ForEach(pinCards) { card in
-                                FeedCardRow(card: card)
+                                FeedCardRow(card: card,
+                                            style: otherListsFollowCard ? homeListStyle : "dashed")
+                                    .feedCardRowStyle()
                                     .onAppear {
                                         if card.id == pinCards.last?.id {
                                             Task {
@@ -113,14 +129,16 @@ struct ProfileView: View {
                             if pinCards.isEmpty && !loading {
                                 EmptyStateView(text: "暂无想法")
                                     .frame(height: 120)
+                                    .plainListRow()
                             }
                         }
                         if loading {
                             LoadMoreFooter()
+                                .plainListRow()
                         }
                     }
                 }
-                .listStyle(.plain)
+                .cardListStyle()
                 .refreshable { await loadAll() }
             } else if let error {
                 ErrorView(message: error) { Task { await loadAll() } }
@@ -128,6 +146,7 @@ struct ProfileView: View {
                 LoadingView()
             }
         }
+        .cardPageBackground()
         .navigationTitle(member?.name ?? "用户")
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadAll() }
@@ -744,6 +763,8 @@ struct AppearanceSettingsView: View {
     @AppStorage("showMeBanner") private var showMeBanner = true
     /// 首页信息流：dashed 虚线列表（默认）/ card 卡片。
     @AppStorage("homeListStyle") private var homeListStyle = "dashed"
+    @AppStorage("otherListsFollowCard")
+    private var otherListsFollowCard = true
 
     var body: some View {
         List {
@@ -769,8 +790,12 @@ struct AppearanceSettingsView: View {
                     get: { homeListStyle == "card" },
                     set: { homeListStyle = $0 ? "card" : "dashed" }))
                     .tint(Theme.accent)
+                Toggle("其他列表跟随卡片视图",
+                       isOn: $otherListsFollowCard)
+                    .tint(Theme.accent)
+                    .disabled(homeListStyle != "card")
             } footer: {
-                Text("关掉时首页信息流和「我的」页为空白底分割线；打开为卡片样式。")
+                Text("卡片视图打开时首页信息流和「我的」页为卡片样式，关掉为空白底分割线。其他列表（问题页回答、评论、收藏夹、浏览历史、通知、关注/粉丝、搜索结果、用户主页、浮窗）跟随开关打开时与卡片视图一致，关掉时保持空白底分割线。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             }

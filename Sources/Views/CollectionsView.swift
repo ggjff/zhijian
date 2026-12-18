@@ -45,6 +45,7 @@ struct CollectionsView: View {
                         defaultCollectionName = folders
                             .first { $0.id == newID }?.title ?? ""
                     }
+                    .cardRowStyle()
                     ForEach(folders) { folder in
                         Button {
                             push(.collection(id: folder.id,
@@ -82,6 +83,7 @@ struct CollectionsView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .cardRowStyle()
                         .swipeActions(edge: .trailing) {
                             if !folder.isDefault {
                                 Button(role: .destructive) {
@@ -105,9 +107,10 @@ struct CollectionsView: View {
                     }
                     if loading {
                         LoadMoreFooter()
+                            .plainListRow()
                     }
                 }
-                .listStyle(.plain)
+                .cardListStyle()
                 .refreshable { await load(first: true) }
             } else if loading || !loaded {
                 LoadingView()
@@ -119,7 +122,7 @@ struct CollectionsView: View {
                 EmptyStateView(text: "暂无收藏夹")
             }
         }
-        .background(Theme.pageBackground)
+        .cardPageBackground()
         .navigationTitle("我的收藏夹")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -228,18 +231,17 @@ struct CollectionDetailView: View {
     @State private var loading = false
     @State private var loaded = false
     @State private var error: String?
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
+    @AppStorage("otherListsFollowCard")
+    private var otherListsFollowCard = true
 
     var body: some View {
         Group {
             if !cards.isEmpty {
                 List {
                     ForEach(cards) { card in
-                        FeedCardRow(card: card)
-                            .listRowInsets(EdgeInsets(
-                                top: 6, leading: 16,
-                                bottom: 6, trailing: 16))
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
+                        FeedCardRow(card: card, style: otherListsFollowCard ? homeListStyle : "dashed")
+                            .feedCardRowStyle()
                             .swipeActions(edge: .trailing) {
                                 Button(role: .destructive) {
                                     Task { await remove(card) }
@@ -255,11 +257,10 @@ struct CollectionDetailView: View {
                     }
                     if loading {
                         LoadMoreFooter()
-                            .listRowBackground(Color.clear)
+                            .plainListRow()
                     }
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                .cardListStyle()
                 .refreshable { await load(first: true) }
             } else if loading || !loaded {
                 LoadingView()
@@ -271,7 +272,7 @@ struct CollectionDetailView: View {
                 EmptyStateView(text: "这个收藏夹是空的")
             }
         }
-        .background(Theme.pageBackground)
+        .cardPageBackground()
         .navigationTitle(title.isEmpty ? "收藏夹" : title)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load(first: true) }

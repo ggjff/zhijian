@@ -13,7 +13,11 @@ struct CommentsView: View {
     @State private var total = 0
     /// 卡片视图开关（与首页/我的页共用）。
     @AppStorage("homeListStyle") private var homeListStyle = "dashed"
-    private var isCardStyle: Bool { homeListStyle == "card" }
+    @AppStorage("otherListsFollowCard")
+    private var otherListsFollowCard = true
+    private var isCardStyle: Bool {
+        homeListStyle == "card" && otherListsFollowCard
+    }
 
     var body: some View {
         Group {
@@ -110,7 +114,11 @@ struct CommentRow: View {
     @State private var childrenLoading = false
     @State private var expanded = false
     @AppStorage("homeListStyle") private var homeListStyle = "dashed"
-    private var isCardStyle: Bool { homeListStyle == "card" }
+    @AppStorage("otherListsFollowCard")
+    private var otherListsFollowCard = true
+    private var isCardStyle: Bool {
+        homeListStyle == "card" && otherListsFollowCard
+    }
 
     init(comment: Comment, contentAuthorID: String? = nil) {
         self.comment = comment
@@ -436,7 +444,11 @@ struct InlineCommentsView: View {
     @State private var error: String?
     @State private var total = 0
     @AppStorage("homeListStyle") private var homeListStyle = "dashed"
-    private var isCardStyle: Bool { homeListStyle == "card" }
+    @AppStorage("otherListsFollowCard")
+    private var otherListsFollowCard = true
+    private var isCardStyle: Bool {
+        homeListStyle == "card" && otherListsFollowCard
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

@@ -41,6 +41,7 @@ struct RelationsView: View {
                     List {
                         ForEach(members) { member in
                             row(member)
+                                .cardRowStyle()
                                 .onAppear {
                                     if member.id == members.last?.id {
                                         Task { await load(tab: tab, first: false) }
@@ -49,9 +50,10 @@ struct RelationsView: View {
                         }
                         if loading {
                             LoadMoreFooter()
+                                .plainListRow()
                         }
                     }
-                    .listStyle(.plain)
+                    .cardListStyle()
                     .refreshable { await load(tab: tab, first: true) }
                 } else if loading || !loadedTabs.contains(tab) {
                     LoadingView()
@@ -64,7 +66,7 @@ struct RelationsView: View {
                 }
             }
         }
-        .background(Theme.pageBackground)
+        .cardPageBackground()
         .navigationTitle(memberName.isEmpty ? "关注与粉丝" : memberName)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load(tab: tab, first: true) }

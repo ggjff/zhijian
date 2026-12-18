@@ -43,6 +43,7 @@ struct SearchView: View {
     @State private var searchGeneration = 0
     /// 设置开关：显示搜索历史（默认开）。关时不显示、也不再记录。
     @AppStorage("showSearchHistory") private var showSearchHistory = true
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
     @State private var history: [String] = SearchHistory.load()
     @FocusState private var searchFocused: Bool
 
@@ -78,6 +79,7 @@ struct SearchView: View {
                                 .buttonStyle(.plain)
                             }
                         }
+                        .cardRowStyle()
                         .onAppear {
                             if item.id == items.last?.id {
                                 Task { await search(first: false) }
@@ -86,14 +88,16 @@ struct SearchView: View {
                     }
                     if loading {
                         LoadMoreFooter()
+                            .plainListRow()
                     }
                 }
-                .listStyle(.plain)
+                .cardListStyle()
                 .contentMargins(.top, 0, for: .scrollContent)
             }
         }
         // 自绘搜索栏：.searchable 与 List 顶部 inset 叠加会在搜索框下
         // 留一大块空白占位，改 safeAreaInset 固定顶部消除。
+        .cardPageBackground()
         .safeAreaInset(edge: .top, spacing: 0) {
             searchBar
         }
@@ -144,7 +148,9 @@ struct SearchView: View {
             in: RoundedRectangle(cornerRadius: 10))
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(Color(uiColor: .systemBackground))
+        .background(homeListStyle == "card"
+                    ? Theme.pageBackground
+                    : Color(uiColor: .systemBackground))
     }
 
     private var historyList: some View {
@@ -160,6 +166,7 @@ struct SearchView: View {
                             .foregroundStyle(.primary)
                     }
                     .buttonStyle(.plain)
+                    .cardRowStyle()
                 }
                 .onDelete { offsets in
                     history.remove(atOffsets: offsets)
@@ -177,7 +184,7 @@ struct SearchView: View {
                 }
             }
         }
-        .listStyle(.plain)
+        .cardListStyle()
         .contentMargins(.top, 0, for: .scrollContent)
     }
 

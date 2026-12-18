@@ -187,6 +187,7 @@ struct AnswerDetailView: View {
     /// 收藏浮窗显示的夹名；nil 不显示，3 秒自动消失
     @State private var collectPopupName: String?
     @State private var collectPopupTask: Task<Void, Never>?
+    @State private var scrollToComments = 0
     /// 横向分页当前页 id（scrollPosition 绑定，与 index 双向同步）。
     @State private var pageID: String?
     /// 各页纵向滚动偏移，翻页回来时恢复标题折叠状态。
@@ -950,6 +951,7 @@ struct ArticleDetailView: View {
     var body: some View {
         Group {
             if let article {
+                ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         Text(article.title).font(.title3.bold())
@@ -965,13 +967,21 @@ struct ArticleDetailView: View {
                             commentCount: article.commentCount,
                             onVote: { Task { await toggleVote() } },
                             onCollect: { handleCollect() },
-                            onComments: {
-                                push(.comments(resource: "articles",
-                                               id: articleID,
-                                               count: article.commentCount))
-                            })
+                            onComments: { scrollToComments += 1 })
                     }
                     .padding(16)
+                    InlineCommentsView(
+                        resource: .articles, resourceID: articleID,
+                        totalCount: article.commentCount,
+                        contentAuthorID: article.author?.id)
+                        .id("article-comments")
+                }
+                .onChange(of: scrollToComments) { _, _ in
+                    withAnimation {
+                        proxy.scrollTo("article-comments",
+                                       anchor: .top)
+                    }
+                }
                 }
             } else if let error {
                 ErrorView(message: error) { Task { await load() } }
@@ -1085,6 +1095,7 @@ struct PinDetailView: View {
     @State private var fetchedAuthor: Author?
     @State private var loading = false
     @State private var loadFailed = false
+    @State private var scrollToComments = 0
 
     private var displayContent: String? {
         if let content, !content.isEmpty { return content }
@@ -1092,6 +1103,7 @@ struct PinDetailView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 AuthorHeader(author: author ?? fetchedAuthor)
@@ -1107,13 +1119,23 @@ struct PinDetailView: View {
                     LoadingView()
                 }
                 Button {
-                    push(.comments(resource: "pins", id: pinID, count: 0))
+                    scrollToComments += 1
                 } label: {
                     Label("查看评论", systemImage: "text.bubble")
                 }
                 .buttonStyle(.bordered)
             }
             .padding(16)
+            InlineCommentsView(
+                resource: .pins, resourceID: pinID,
+                contentAuthorID: (author ?? fetchedAuthor)?.id)
+                .id("pin-comments")
+        }
+        .onChange(of: scrollToComments) { _, _ in
+            withAnimation {
+                proxy.scrollTo("pin-comments", anchor: .top)
+            }
+        }
         }
         .navigationTitle("想法")
         .navigationBarTitleDisplayMode(.inline)
@@ -1170,6 +1192,12 @@ struct QuestionView: View {
     @State private var error: String?
     @State private var sortBy = "default"
     @State private var following = false
+    @AppStorage("homeListStyle") private var homeListStyle = "dashed"
+    @AppStorage("otherListsFollowCard")
+    private var otherListsFollowCard = true
+    private var isCardStyle: Bool {
+        homeListStyle == "card" && otherListsFollowCard
+    }
 
     var body: some View {
         Group {
@@ -1246,8 +1274,27 @@ struct QuestionView: View {
                                         isEnd: isEnd)))
                             } label: {
                                 AnswerRow(answer: answer)
+                                    .padding(.horizontal,
+                                             isCardStyle ? 14 : 0)
+                                    .padding(.vertical,
+                                             isCardStyle ? 14 : 0)
+                                    .background {
+                                        if isCardStyle {
+                                            RoundedRectangle(
+                                                cornerRadius: 12)
+                                                .fill(Theme.cardBackground)
+                                        }
+                                    }
                             }
                             .buttonStyle(.plain)
+                            .listRowInsets(isCardStyle
+                                ? EdgeInsets(top: 6, leading: 16,
+                                             bottom: 6, trailing: 16)
+                                : EdgeInsets(top: 0, leading: 16,
+                                             bottom: 0, trailing: 16))
+                            .listRowSeparator(isCardStyle
+                                              ? .hidden : .automatic)
+                            .listRowBackground(Color.clear)
                             .onAppear {
                                 if answer.id == answers.last?.id {
                                     Task { await loadMore() }
@@ -1260,6 +1307,9 @@ struct QuestionView: View {
                     }
                 }
                 .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .background(isCardStyle ? Theme.pageBackground
+                            : Color(uiColor: .systemBackground))
                 .refreshable { await loadAll() }
             }
         }

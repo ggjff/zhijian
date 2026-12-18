@@ -22,10 +22,12 @@ struct VideoDetailView: View {
     private var autoplay = false
     @State private var loading = false
     @State private var error: String?
+    @State private var scrollToComments = 0
 
     var body: some View {
         Group {
             if let video {
+                ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         playerView(video)
@@ -60,9 +62,7 @@ struct VideoDetailView: View {
                             }
                             Spacer()
                             Button {
-                                push(.comments(resource: "zvideos",
-                                               id: videoID,
-                                               count: video.commentCount))
+                                scrollToComments += 1
                             } label: {
                                 Label(video.commentCount > 0
                                       ? "\(Format.count(video.commentCount)) 评论"
@@ -76,6 +76,18 @@ struct VideoDetailView: View {
                         .foregroundStyle(.secondary)
                     }
                     .padding(16)
+                    InlineCommentsView(
+                        resource: .zvideos, resourceID: videoID,
+                        totalCount: video.commentCount,
+                        contentAuthorID: video.author?.id)
+                        .id("video-comments")
+                }
+                .onChange(of: scrollToComments) { _, _ in
+                    withAnimation {
+                        proxy.scrollTo("video-comments",
+                                       anchor: .top)
+                    }
+                }
                 }
             } else if loading {
                 LoadingView()

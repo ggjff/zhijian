@@ -209,6 +209,7 @@ struct FloatingTrayPanel: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .cardRowStyle()
                 }
                 .onDelete { offsets in
                     for offset in offsets {
@@ -217,7 +218,7 @@ struct FloatingTrayPanel: View {
                     }
                 }
             }
-            .listStyle(.plain)
+            .cardListStyle()
             .navigationTitle("浮窗")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

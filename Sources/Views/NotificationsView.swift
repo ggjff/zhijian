@@ -29,7 +29,7 @@ struct NotificationsView: View {
             Divider()
             content
         }
-        .background(Theme.pageBackground)
+        .cardPageBackground()
         .navigationTitle("通知")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -82,6 +82,7 @@ struct NotificationsView: View {
                             .buttonStyle(.borderless)
                         }
                     }
+                    .cardRowStyle()
                     .onAppear {
                         if item.id == items.last?.id {
                             Task {
@@ -93,9 +94,10 @@ struct NotificationsView: View {
                 }
                 if loading && !items.isEmpty {
                     LoadMoreFooter()
+                        .plainListRow()
                 }
             }
-            .listStyle(.plain)
+            .cardListStyle()
             .refreshable {
                 await load(first: true, generation: generation)
             }

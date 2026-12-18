@@ -37,6 +37,7 @@ struct HistoryView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .cardRowStyle()
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) {
                                 BrowseHistory.remove(id: entry.id)
@@ -47,10 +48,10 @@ struct HistoryView: View {
                         }
                     }
                 }
-                .listStyle(.plain)
+                .cardListStyle()
             }
         }
-        .background(Theme.pageBackground)
+        .cardPageBackground()
         .navigationTitle("浏览历史")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
