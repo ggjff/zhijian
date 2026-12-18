@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "141",
+      "buildVersion": "143",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.2/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.2",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.4/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.4",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1455478,
-      "version": "1.1.2",
-      "versionDate": "2026-12-18T01:25:57Z",
+      "size": 1456885,
+      "version": "1.1.4",
+      "versionDate": "2026-12-18T01:51:49Z",
       "versions": [
+        {
+          "version": "1.1.4",
+          "buildVersion": "143",
+          "date": "2026-12-18T01:51:49Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.4/Zhijian.ipa",
+          "size": 1456885,
+          "localizedDescription": "- 浮窗列表显示图片缩略图预览"
+        },
         {
           "version": "1.1.2",
           "buildVersion": "141",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.50/Zhijian.ipa",
           "size": 1415904,
           "localizedDescription": "- 关注页单页拉取量加大到 50 条\n- 返回按钮拖动改全局坐标+同步手势，更跟手\n- 回答页关掉标题栏右滑返回，只用浮动按钮返回\n- 返回按钮改液态玻璃（iOS 26+；低版本用底色，与评论悬浮胶囊一致）\n- 评论区答主评论加「答主」标记（含楼中楼）"
-        },
-        {
-          "version": "1.0.42",
-          "buildVersion": "114",
-          "date": "2026-12-17T08:25:58Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.42/Zhijian.ipa",
-          "size": 1415904,
-          "localizedDescription": "- 关注页恢复 Web 动态接口，改按 offset 分页续拉更早动态（App 接口无内容）\n- 回答页放弃右滑返回，改浮动返回按钮，可拖动贴边并记住位置"
         }
       ]
     }
