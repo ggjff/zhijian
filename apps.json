@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "146",
+      "buildVersion": "151",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.7/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.7",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.12/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.12",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1456759,
-      "version": "1.1.7",
-      "versionDate": "2026-12-18T02:21:12Z",
+      "size": 1473679,
+      "version": "1.1.12",
+      "versionDate": "2026-12-18T07:53:49Z",
       "versions": [
+        {
+          "version": "1.1.12",
+          "buildVersion": "151",
+          "date": "2026-12-18T07:53:49Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.12/Zhijian.ipa",
+          "size": 1473679,
+          "localizedDescription": "- 修复浮窗列表缩略图不显示（详情接口未请求封面图，改从正文取第一张图兜底）\n- 文章/想法/视频评论改为正文下方内嵌，点评论按钮滚动到评论开头（与回答页一致）\n- 卡片视图时问题页回答列表与首页信息流同款卡片\n- 卡片视图开关统一到收藏夹/浏览历史/通知/关注粉丝/搜索/用户主页列表（关时空白底实线，开时同首页卡片）\n- 外观新增「其他列表跟随卡片视图」开关，与卡片视图同组，注释同步修正\n- 浮窗列表跟随卡片视图开关"
+        },
         {
           "version": "1.1.7",
           "buildVersion": "146",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.55/Zhijian.ipa",
           "size": 1427574,
           "localizedDescription": "- 返回按钮拖动松手不再误触发返回，只有点击才返回\n- 我的页去掉卡片改空白底分割线，banner 占满屏宽顶到顶部\n- 首页信息流分割线改实线\n- 外观设置改「卡片视图」开关控制首页/我的页样式\n- 回答页长标题上滑展开、下滑折叠\n- 设置分类收进二级菜单：通用/外观/过滤与推荐/视频与 GIF/收藏/存储"
-        },
-        {
-          "version": "1.0.53",
-          "buildVersion": "125",
-          "date": "2026-12-17T10:40:12Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.53/Zhijian.ipa",
-          "size": 1420124,
-          "localizedDescription": "- 返回按钮拖动松手不再误触发返回，只有点击才返回\n- 我的页去掉卡片改空白底分割线，banner 占满屏宽顶到顶部\n- 首页信息流分割线改实线\n- 外观设置改「卡片视图」开关控制首页/我的页样式\n- 回答页长标题上滑展开、下滑折叠"
         }
       ]
     }
