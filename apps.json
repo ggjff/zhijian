@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "178",
+      "buildVersion": "180",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.39/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.39",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.41/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.41",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1486124,
-      "version": "1.1.39",
-      "versionDate": "2026-12-18T12:49:17Z",
+      "size": 1486498,
+      "version": "1.1.41",
+      "versionDate": "2026-12-18T13:18:39Z",
       "versions": [
+        {
+          "version": "1.1.41",
+          "buildVersion": "180",
+          "date": "2026-12-18T13:18:39Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.41/Zhijian.ipa",
+          "size": 1486498,
+          "localizedDescription": "- 回答页多翻几页评论加载不出来：相邻页只预加载第一页评论、不再自动翻页刷请求，当前页状态实时刷新"
+        },
         {
           "version": "1.1.39",
           "buildVersion": "178",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.12/Zhijian.ipa",
           "size": 1473679,
           "localizedDescription": "- 修复浮窗列表缩略图不显示（详情接口未请求封面图，改从正文取第一张图兜底）\n- 文章/想法/视频评论改为正文下方内嵌，点评论按钮滚动到评论开头（与回答页一致）\n- 卡片视图时问题页回答列表与首页信息流同款卡片\n- 卡片视图开关统一到收藏夹/浏览历史/通知/关注粉丝/搜索/用户主页列表（关时空白底实线，开时同首页卡片）\n- 外观新增「其他列表跟随卡片视图」开关，与卡片视图同组，注释同步修正\n- 浮窗列表跟随卡片视图开关"
-        },
-        {
-          "version": "1.1.7",
-          "buildVersion": "146",
-          "date": "2026-12-18T02:21:12Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.7/Zhijian.ipa",
-          "size": 1456759,
-          "localizedDescription": "- 修复浮窗列表缩略图不显示（详情接口未请求封面图，改从正文取第一张图兜底）"
         }
       ]
     }
