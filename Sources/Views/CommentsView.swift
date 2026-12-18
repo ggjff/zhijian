@@ -441,6 +441,7 @@ struct InlineCommentsView: View {
     @State private var isEnd = false
     @State private var loading = false
     @State private var started = false
+    @State private var finished = false
     @State private var error: String?
     @State private var total = 0
     @AppStorage("homeListStyle") private var homeListStyle = "dashed"
@@ -489,15 +490,19 @@ struct InlineCommentsView: View {
         }
         // 相邻页在翻页器里已建好但还没露出来，onAppear 不一定触发；
         // 用 task 在视图进层级时就开始拉，翻过去评论已加载。
-        .task {
-            guard !started else { return }
-            started = true
-            await load(first: true)
-            // 被取消（页面被回收）且没拉到数据时允许下次重试
-            if comments.isEmpty, error == nil {
-                started = false
-            }
+        // 翻页途中 task 可能被取消（第三页起评论没了就是这个），
+        // 所以 onAppear 再兜底：没成功拉完就重新拉。
+        .task { await startIfNeeded() }
+        .onAppear {
+            Task { await startIfNeeded() }
         }
+    }
+
+    private func startIfNeeded() async {
+        guard !finished, !loading else { return }
+        started = true
+        error = nil
+        await load(first: true)
     }
 
     private func load(first: Bool) async {
@@ -521,6 +526,7 @@ struct InlineCommentsView: View {
             isEnd = page.isEnd
             if page.total > 0 { total = page.total }
             error = nil
+            if first { finished = true }
         } catch {
             if comments.isEmpty {
                 self.error = (error as? APIError)?.errorDescription

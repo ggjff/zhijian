@@ -205,10 +205,6 @@ struct AnswerDetailView: View {
     private var answerSwitchHaptic = true
     @Environment(\.dismiss) private var dismiss
     /// 浮动返回按钮位置（可拖动，贴边吸附，记住位置）。
-    @AppStorage("backButtonX") private var backButtonX = -1.0
-    @AppStorage("backButtonY") private var backButtonY = -1.0
-    @State private var backButtonDrag: CGSize = .zero
-    @State private var backButtonDragged = false
 
     init(answerID: String, questionTitle: String? = nil,
          context: AnswerContext? = nil) {
@@ -286,51 +282,6 @@ struct AnswerDetailView: View {
             .overlay(alignment: .bottomTrailing) {
                 if let currentAnswer {
                     floatingActions(currentAnswer)
-                }
-            }
-            // 浮动返回按钮（右滑返回与横向翻页冲突，放弃手势；
-            // 可拖动，松手贴最近的左右边缘，位置记住）
-            .overlay {
-                GeometryReader { geo in
-                    let baseX = backButtonX < 0
-                        ? 40.0 : backButtonX
-                    let baseY = backButtonY < 0
-                        ? geo.size.height - 90 : backButtonY
-                    Button {
-                        // 拖动后松手不触发返回，只有点击才返回
-                        if !backButtonDragged { dismiss() }
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 17,
-                                          weight: .semibold))
-                            .frame(width: 48, height: 48)
-                            .glassCircle()
-                            .shadow(color: .black.opacity(0.18),
-                                    radius: 6, y: 2)
-                    }
-                    .buttonStyle(AccentPressStyle())
-                    .position(
-                        x: baseX + backButtonDrag.width,
-                        y: baseY + backButtonDrag.height)
-                    .simultaneousGesture(
-                        DragGesture(minimumDistance: 4, coordinateSpace: .global)
-                            .onChanged { backButtonDrag = $0.translation }
-                            .onEnded { value in
-                                backButtonDragged = true
-                                DispatchQueue.main.asyncAfter(
-                                    deadline: .now() + 0.3) {
-                                    backButtonDragged = false
-                                }
-                                let x = baseX + value.translation.width
-                                let y = baseY + value.translation.height
-                                backButtonX = x < geo.size.width / 2
-                                    ? 40 : geo.size.width - 40
-                                backButtonY = min(
-                                    max(y, 70),
-                                    geo.size.height - 60)
-                                backButtonDrag = .zero
-                            })
-                    .accessibilityLabel("返回")
                 }
             }
             .overlay(alignment: .bottom) {
