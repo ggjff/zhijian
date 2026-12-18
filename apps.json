@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "168",
+      "buildVersion": "170",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.29/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.29",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.31/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.31",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1488715,
-      "version": "1.1.29",
-      "versionDate": "2026-12-18T10:00:19Z",
+      "size": 1488903,
+      "version": "1.1.31",
+      "versionDate": "2026-12-18T10:38:45Z",
       "versions": [
+        {
+          "version": "1.1.31",
+          "buildVersion": "170",
+          "date": "2026-12-18T10:38:45Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.31/Zhijian.ipa",
+          "size": 1488903,
+          "localizedDescription": "- 修复问题页点回答闪退（定位当前回答）"
+        },
         {
           "version": "1.1.29",
           "buildVersion": "168",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.0/Zhijian.ipa",
           "size": 1453502,
           "localizedDescription": "- 版本号升至 1.1.0\n- 浮窗按钮去掉数量角标"
-        },
-        {
-          "version": "1.0.64",
-          "buildVersion": "136",
-          "date": "2026-12-17T16:57:50Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.64/Zhijian.ipa",
-          "size": 1456024,
-          "localizedDescription": "- 浮窗按钮全局显示（回答/问题/收藏夹等页也可随时打开，设置二级页不显示），平时吸附屏幕边缘只露一半，拖动严格跟手，松手贴边吸回\n- 回答页胶囊「更多」菜单按浮窗、收藏、赞同、分享排序，去掉复制链接"
         }
       ]
     }
