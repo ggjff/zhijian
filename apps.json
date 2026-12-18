@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "136",
+      "buildVersion": "139",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.64/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.0.64",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.0/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.0",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1456024,
-      "version": "1.0.64",
-      "versionDate": "2026-12-17T16:57:50Z",
+      "size": 1453502,
+      "version": "1.1.0",
+      "versionDate": "2026-12-18T00:54:14Z",
       "versions": [
+        {
+          "version": "1.1.0",
+          "buildVersion": "139",
+          "date": "2026-12-18T00:54:14Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.0/Zhijian.ipa",
+          "size": 1453502,
+          "localizedDescription": "- 版本号升至 1.1.0\n- 浮窗按钮去掉数量角标"
+        },
         {
           "version": "1.0.64",
           "buildVersion": "136",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.38/Zhijian.ipa",
           "size": 1405791,
           "localizedDescription": "- 关注页改走 App 动态接口分页，修复只能看到最近几条、滑不到更早动态\n- 回答页左边缘右滑返回再修：手势探针改挂 overlay 并全树查找分页滚动视图\n- 首页顶部推荐/关注/热榜去掉分段框，改文字标签：选中变色加下划线"
-        },
-        {
-          "version": "1.0.35",
-          "buildVersion": "107",
-          "date": "2026-12-17T06:59:45Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.0.35/Zhijian.ipa",
-          "size": 1404030,
-          "localizedDescription": "- 去掉 Safari 扩展，改为认领 zhihu:// 跳转协议：没装官方 App 时 zhihu:// 链接直接跳知简；设置里可开关并附说明"
         }
       ]
     }
