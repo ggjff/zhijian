@@ -541,7 +541,7 @@ extension APIClient {
     }
 
     static let answerInclude =
-        "content,editable_content,paid_info,can_comment,excerpt,thanks_count,voteup_count,comment_count,visited_count,reaction,ip_info,question.topics,author.is_following,reaction.relation.voting,segment_infos,endorsements,favlists_count,relationship.is_favorited,is_favorited,virtuals.is_favorited"
+        "content,editable_content,paid_info,can_comment,excerpt,thumbnail,thanks_count,voteup_count,comment_count,visited_count,reaction,ip_info,question.topics,author.is_following,reaction.relation.voting,segment_infos,endorsements,favlists_count,relationship.is_favorited,is_favorited,virtuals.is_favorited"
 
     func answer(id: String) async throws -> Answer {
         if let hit = AnswerCache.shared.cached(id) { return hit }
