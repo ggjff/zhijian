@@ -633,6 +633,38 @@ extension APIClient {
         }
     }
 
+    /// 想法网页兜底取图：接口段里只有图片 id 时，
+    /// 从 www.zhihu.com/pin/{id} 页面 HTML 抠 zhimg 图片。
+    func pinWebImages(id: String) async -> [String] {
+        guard let url = URL(
+            string: "https://www.zhihu.com/pin/\(id)"),
+            let data = try? await getData(url),
+            let html = String(data: data, encoding: .utf8)
+        else { return [] }
+        var seen = Set<String>()
+        var out: [String] = []
+        let pattern = #"https?:\\?/\\?/[a-z0-9.-]*zhimg\.com/[^"'\\\s<>]+"#
+        guard let regex = try? NSRegularExpression(
+            pattern: pattern) else { return [] }
+        let ns = html as NSString
+        for m in regex.matches(
+            in: html, range: NSRange(location: 0, length: ns.length)) {
+            var u = ns.substring(with: m.range)
+                .replacingOccurrences(of: "\\/", with: "/")
+                .replacingOccurrences(of: "&amp;", with: "&")
+            if u.hasPrefix("http://") {
+                u = "https://" + u.dropFirst(7)
+            }
+            let low = u.lowercased()
+            if low.contains("avatar") || low.contains("/v2-")
+                == false && !low.contains(".jpg")
+                && !low.contains(".png")
+                && !low.contains(".webp") { continue }
+            if seen.insert(u).inserted { out.append(u) }
+        }
+        return out
+    }
+
     /// 用户的想法列表（个人页「想法」tab）。
     func memberPins(
         key: String, offset: Int
