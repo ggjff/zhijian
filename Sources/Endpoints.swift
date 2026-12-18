@@ -276,7 +276,10 @@ extension APIClient {
                     .first(where: { $0.videoCover != nil })?.videoCover
                     ?? segments.first(where: {
                         $0.type == "image"
-                    }).flatMap { $0.url ?? $0.thumbnail }
+                    }).flatMap {
+                        $0.url ?? $0.thumbnail ?? $0.anyImageURL
+                    }
+                    ?? segments.compactMap(\.anyImageURL).first
                     ?? firstImageURL(in: card.pinContent)
             }
         case "zvideo", "video":
@@ -427,7 +430,7 @@ extension APIClient {
             }
             switch s.type {
             case "image":
-                if let u = s.url ?? s.thumbnail {
+                if let u = s.url ?? s.thumbnail ?? s.anyImageURL {
                     html += "<p><img src=\"\(u)\"></p>"
                 }
             default:
@@ -666,7 +669,10 @@ extension APIClient {
                 .first(where: { $0.videoCover != nil })?.videoCover
                 ?? segments.first(where: {
                     $0.type == "image"
-                }).flatMap { $0.url ?? $0.thumbnail }
+                }).flatMap {
+                    $0.url ?? $0.thumbnail ?? $0.anyImageURL
+                }
+                ?? segments.compactMap(\.anyImageURL).first
                 ?? segments.first(where: { $0.thumbnail != nil })?.thumbnail
                 ?? firstImageURL(in: card.pinContent)
         }

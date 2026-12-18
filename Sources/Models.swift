@@ -735,6 +735,8 @@ struct RawFeedTarget: Decodable, Sendable {
         /// link/topic/vote 等段的标题/名称（形状容错）
         var title: String?
         var name: String?
+        /// 段内任意位置的图片 URL（形状容错兜底）
+        var anyImageURL: String?
 
         /// playlist 元素：url/play_url 直链 + 宽高 + format/quality
         private struct PlaylistItem: Decodable {
@@ -860,6 +862,93 @@ struct RawFeedTarget: Decodable, Sendable {
                Self.isDirectStreamURL(vu) {
                 streams = [VideoStream(url: vu)]
             }
+            // 图片段形状多变：整段递归找 zhimg 图片 URL 兜底
+            if thumbnail == nil && cover == nil {
+                anyImageURL = Self.findImageURL(in: decoder)
+            }
+        }
+
+        private static func findImageURL(
+            in decoder: Decoder) -> String? {
+            struct AnyJSON: Decodable {
+                var value: Any?
+                init(from decoder: Decoder) throws {
+                    if let c = try? decoder.container(
+                        keyedBy: DynamicKey.self) {
+                        var dict: [String: Any] = [:]
+                        for key in c.allKeys {
+                            if let v = try? c.decode(
+                                AnyJSON.self, forKey: key) {
+                                dict[key.stringValue] = v.value
+                            }
+                        }
+                        value = dict
+                    } else if var c = try? decoder
+                        .unkeyedContainer() {
+                        var arr: [Any] = []
+                        while !c.isAtEnd {
+                            if let v = try? c.decode(AnyJSON.self) {
+                                arr.append(v.value as Any)
+                            } else { break }
+                        }
+                        value = arr
+                    } else if let c = try? decoder
+                        .singleValueContainer(),
+                        let str = try? c.decode(String.self) {
+                        value = str
+                    } else {
+                        value = nil
+                    }
+                }
+                struct DynamicKey: CodingKey {
+                    var stringValue: String
+                    var intValue: Int? { nil }
+                    init?(stringValue: String) {
+                        self.stringValue = stringValue
+                    }
+                    init?(intValue: Int) { nil }
+                }
+            }
+            guard let root = try? AnyJSON(from: decoder).value
+            else { return nil }
+            func walk(_ v: Any?) -> String? {
+                if let str = v as? String {
+                    let low = str.lowercased()
+                    if low.hasPrefix("http")
+                        && (low.contains("zhimg.com")
+                            || low.hasSuffix(".jpg")
+                            || low.hasSuffix(".png")
+                            || low.hasSuffix(".webp")
+                            || low.contains(".jpg?")
+                            || low.contains(".png?")
+                            || low.contains(".webp?")) {
+                        return str
+                    }
+                    return nil
+                }
+                if let dict = v as? [String: Any] {
+                    // 优先图片相关键
+                    for key in ["original_url", "image_url",
+                                "thumbnail_url", "thumbnail",
+                                "cover_url", "cover", "url",
+                                "image", "original", "pic_url",
+                                "src"] {
+                        if let hit = walk(dict[key]) { return hit }
+                    }
+                    for (k, val) in dict
+                    where k != "avatar_url" && k != "author" {
+                        if let hit = walk(val) { return hit }
+                    }
+                    return nil
+                }
+                if let arr = v as? [Any] {
+                    for item in arr {
+                        if let hit = walk(item) { return hit }
+                    }
+                }
+                return nil
+            }
+            return walk(root)
         }
 
         var isVideoType: Bool {
@@ -1242,7 +1331,10 @@ struct SearchObject: Decodable, Sendable {
         if thumbnail == nil {
             thumbnail = pinSegments?
                 .first(where: { $0.videoCover != nil })?.videoCover
+                ?? pinSegments?.compactMap(\.anyImageURL).first
                 ?? pinSegments?.first(where: { $0.thumbnail != nil })?.thumbnail
+                ?? APIClient.firstImageURL(in: content)
+                ?? APIClient.firstImageURL(in: excerpt)
         }
     }
 }
