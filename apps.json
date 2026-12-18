@@ -1,17 +1,25 @@
 {
   "apps": [
     {
-      "buildVersion": "172",
+      "buildVersion": "176",
       "bundleIdentifier": "com.ggjff.zhijian",
       "developerName": "ggjff",
-      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.33/Zhijian.ipa",
-      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.33",
+      "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.37/Zhijian.ipa",
+      "iconURL": "https://raw.githubusercontent.com/ggjff/zhijian/main/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png?v=v1.1.37",
       "localizedDescription": "原生 SwiftUI 知乎客户端（核心版）：推荐/热榜/关注、问题与回答详情、评论、搜索、个人页。最低 iOS 18.4。",
       "name": "知简",
-      "size": 1487117,
-      "version": "1.1.33",
-      "versionDate": "2026-12-18T10:50:14Z",
+      "size": 1490631,
+      "version": "1.1.37",
+      "versionDate": "2026-12-18T11:32:46Z",
       "versions": [
+        {
+          "version": "1.1.37",
+          "buildVersion": "176",
+          "date": "2026-12-18T11:32:46Z",
+          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.37/Zhijian.ipa",
+          "size": 1490631,
+          "localizedDescription": "- 回答页恢复系统边缘右滑返回（隐藏导航栏时漏挂手势桥接，翻页不受影响）\n- 回答页左右相邻页评论预加载，翻过去直接显示"
+        },
         {
           "version": "1.1.33",
           "buildVersion": "172",
@@ -83,14 +91,6 @@
           "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.4/Zhijian.ipa",
           "size": 1456885,
           "localizedDescription": "- 浮窗列表显示图片缩略图预览"
-        },
-        {
-          "version": "1.1.2",
-          "buildVersion": "141",
-          "date": "2026-12-18T01:25:57Z",
-          "downloadURL": "https://github.com/ggjff/zhijian/releases/download/v1.1.2/Zhijian.ipa",
-          "size": 1455478,
-          "localizedDescription": "- 关闭卡片视图时，设置里的注释也用小字灰字"
         }
       ]
     }
